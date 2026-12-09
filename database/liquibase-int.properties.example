@@ -1,0 +1,7 @@
+# Chép thành liquibase-int.properties (đã có trong .gitignore) rồi điền mật khẩu DT08_INT_OWNER_PASSWORD.
+# Trỏ vào FREEPDB1 – bản dùng chung của cả nhóm. Chỉ chạy từ nhánh main đã gộp:
+#   liquibase --defaults-file=liquibase-int.properties update
+changeLogFile=changelog/db.changelog-master.yaml
+url=jdbc:oracle:thin:@//100.x.y.z:1521/FREEPDB1
+username=DT08_OWNER
+password=

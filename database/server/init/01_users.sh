@@ -29,11 +29,16 @@ SQL
 create_owner_and_app FREEPDB1 "$DT08_INT_OWNER_PASSWORD" "$DT08_INT_APP_PASSWORD"
 create_owner_and_app DT08DEV  "$DT08_DEV_OWNER_PASSWORD" "$DT08_DEV_APP_PASSWORD"
 
-# Chỉ bản dùng chung mới có tài khoản đọc cho TV2 và tài khoản sao lưu
-run_sql FREEPDB1 <<SQL
+# Tài khoản chỉ đọc cho TV2 có ở cả hai PDB, để changeset GRANT chạy được trên DT08DEV như trên FREEPDB1
+for pdb in FREEPDB1 DT08DEV; do
+run_sql "$pdb" <<SQL
 create user dt08_read identified by "$DT08_INT_READ_PASSWORD";
 grant create session to dt08_read;
+SQL
+done
 
+# Chỉ bản dùng chung mới có tài khoản sao lưu
+run_sql FREEPDB1 <<SQL
 create user dt08_backup identified by "$DT08_BACKUP_PASSWORD";
 grant create session, datapump_exp_full_database, datapump_imp_full_database to dt08_backup;
 create or replace directory dt08_backup_dir as '/opt/oracle/backup';
