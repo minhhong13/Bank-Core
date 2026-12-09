@@ -1,9 +1,9 @@
-/contract/            minghoang manhung dohoai
-/database/            minghoang
-/database/queries/    manhung
-/web/                 manhung
-/docs/                manhung
-/backend/             dohoai
-/android/             dohoai
-/tools/               dohoai
-/docker-compose.yml   dohoai
+/contract/            
+/database/            
+/database/queries/    
+/web/                 
+/docs/                
+/backend/            
+/android/            
+/tools/               
+/docker-compose.yml  
