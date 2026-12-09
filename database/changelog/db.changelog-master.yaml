@@ -1,0 +1,8 @@
+# Changelog gốc của DT08. Thêm file mới vào CUỐI danh sách, theo đúng thứ tự tạo bảng (bảng cha trước).
+# Không sửa file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới (database-conventions.md).
+databaseChangeLog:
+  - include: { file: changes/20261209-01-chi-nhanh.sql,      relativeToChangelogFile: true }
+  - include: { file: changes/20261209-02-vai-tro.sql,        relativeToChangelogFile: true }
+  - include: { file: changes/20261209-03-loai-tai-khoan.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261209-04-bieu-lai-suat.sql,  relativeToChangelogFile: true }
+  - include: { file: changes/20261209-05-du-lieu-danh-muc.sql, relativeToChangelogFile: true }

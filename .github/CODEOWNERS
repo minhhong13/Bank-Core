@@ -1,0 +1,9 @@
+﻿/contract/            @ten-github-tv1 @ten-github-tv2 @ten-github-tv3
+/database/            @ten-github-tv1
+/database/queries/    @ten-github-tv2
+/web/                 @ten-github-tv2
+/docs/                @ten-github-tv2
+/backend/             @ten-github-tv3
+/android/             @ten-github-tv3
+/tools/               @ten-github-tv3
+/docker-compose.yml   @ten-github-tv3

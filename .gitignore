@@ -1,0 +1,4 @@
+﻿.env
+liquibase.properties
+database/server/backups/
+*.dmp
