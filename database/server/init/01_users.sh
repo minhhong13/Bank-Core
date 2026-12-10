@@ -18,6 +18,7 @@ create user dt08_owner identified by "$2";
 grant create session, create table, create view, create procedure, create trigger,
       create sequence, create type, create synonym, unlimited tablespace to dt08_owner;
 grant create any context, drop any context to dt08_owner;   -- CTX_NGAN_HANG (BR27)
+grant create role to dt08_owner;                             -- 3 vai trò CSDL (changeset 37)
 grant execute on sys.dbms_lock to dt08_owner;                -- khóa EOD (BR22)
 
 -- Tài khoản backend dùng; chỉ được cấp thêm quyền qua Liquibase

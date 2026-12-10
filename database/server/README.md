@@ -129,8 +129,23 @@ Nên cài `rclone` và điền `RCLONE_REMOTE` để bản sao lưu được ch�
 | Thử nghiệm (TV1) | `100.x.y.z:1521/DT08DEV` | `DT08_OWNER`, `DT08_APP` |
 
 - Bảng thuộc schema `DT08_OWNER`. Backend đặt `ALTER SESSION SET CURRENT_SCHEMA = DT08_OWNER` khi mở kết nối (ví dụ `connectionInitSql` của HikariCP), nên trong SQL không cần ghi tên schema.
-- GRANT cho `DT08_APP`, `DT08_READ` nằm trong changeset Liquibase, chạy sau khi tạo bảng.
+- Quyền của `DT08_APP`, `DT08_READ` cấp qua 3 vai trò `R_DT08_*` trong changeset Liquibase (37, 38), chạy sau khi tạo bảng.
 - Laptop mất điện hoặc mất mạng thì cả nhóm mất CSDL: TV2, TV3 vẫn làm được trên mock; ai cần CSDL ngay thì chạy bản Docker local.
+
+## 11. Máy đã tạo CSDL trước khi script có quyền mới
+
+`init/01_users.sh` chỉ chạy một lần, khi tạo CSDL. Script có thêm quyền cho `DT08_OWNER` sau đó thì cấp tay trên máy đang chạy, cho cả hai PDB. Lệnh dưới cấp lại toàn bộ quyền thêm của script, chạy lại nhiều lần cũng không sao:
+
+```bash
+docker exec -i dt08-oracle sqlplus -s / as sysdba <<'SQL'
+ALTER SESSION SET CONTAINER = DT08DEV;
+GRANT CREATE ANY CONTEXT, DROP ANY CONTEXT, CREATE ROLE TO dt08_owner;
+GRANT EXECUTE ON sys.dbms_lock TO dt08_owner;
+ALTER SESSION SET CONTAINER = FREEPDB1;
+GRANT CREATE ANY CONTEXT, DROP ANY CONTEXT, CREATE ROLE TO dt08_owner;
+GRANT EXECUTE ON sys.dbms_lock TO dt08_owner;
+SQL
+```
 
 ## Giới hạn cần biết
 

@@ -37,3 +37,5 @@ databaseChangeLog:
   - include: { file: changes/20261210-34-pkg-giao-dich-than.yaml, relativeToChangelogFile: true }
   - include: { file: changes/20261210-35-pkg-bao-cao-than.yaml, relativeToChangelogFile: true }
   - include: { file: changes/20261210-36-grant-execute-package.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-37-vai-tro-csdl.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-38-gan-vai-tro-csdl.sql, relativeToChangelogFile: true }
