@@ -17,7 +17,7 @@ Nếu Liquibase báo không tìm thấy driver Oracle: tải `ojdbc11.jar` (Mave
 cd <repo>\database
 liquibase status            # liệt kê changeset chưa chạy
 liquibase update            # chạy chúng vào DT08DEV
-liquibase rollback-count 1  # thử hoàn tác changeset cuối, rồi update lại
+liquibase rollback-count --count=1  # thử hoàn tác changeset cuối, rồi update lại
 ```
 
 Mỗi changeset phải hoàn tác được: chạy `update` → `rollback-count 1` → `update` mà không lỗi mới tính là xong.
@@ -33,29 +33,35 @@ SELECT * FROM loai_tai_khoan;
 ## Quy tắc
 
 - Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`.
+- Dòng `--comment:` giữ ngắn, dưới khoảng 150 ký tự: Liquibase lưu nó vào cột 255 byte, mà chữ có dấu chiếm 2–3 byte. Giải thích dài viết thành các dòng `--` bên dưới.
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
 - **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới.
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
 - Đặt tên theo database-conventions.md: `PK_`, `FK_`, `CK_`, `UQ_`, `IDX_` + tên bảng.
 
-## Thứ tự các bảng còn lại (theo khóa ngoại)
+## Các changeset đã có
 
-Đã có: CHI_NHANH, VAI_TRO, LOAI_TAI_KHOAN, BIEU_LAI_SUAT và dữ liệu danh mục.
+| # | Nội dung | Theo báo cáo |
+|---|---|---|
+| 01–04 | CHI_NHANH, VAI_TRO, LOAI_TAI_KHOAN, BIEU_LAI_SUAT | A.1, A.4, A.7, A.15 |
+| 05 | Dữ liệu danh mục: 4 vai trò, 3 loại tài khoản, biểu lãi suất | |
+| 06 | Quyền trên 4 bảng danh mục | mục 3.5 |
+| 07–09 | KHACH_HANG, NHAN_VIEN, NGUOI_DUNG | A.2, A.3, A.5 |
+| 10 | LICH_SU_DANG_NHAP | A.6 |
+| 11–12 | TAI_KHOAN, TIET_KIEM | A.8, A.9 |
+| 13–14 | GIAO_DICH, BUT_TOAN | A.10, A.11 |
+| 15–17 | PHONG_TOA, SO_DU_CUOI_NGAY, LAN_CHOT_SO | A.12, A.13, A.16 |
+| 18–19 | YEU_CAU, NHAT_KY_KIEM_TOAN | A.17, A.14 |
+| 20 | Quyền trên 13 bảng mới | mục 3.5 |
 
-| # | Bảng | Phụ thuộc | Phụ lục |
-|---|---|---|---|
-| 06 | KHACH_HANG | CHI_NHANH | A.2 |
-| 07 | NHAN_VIEN | CHI_NHANH | A.3 |
-| 08 | NGUOI_DUNG | VAI_TRO, KHACH_HANG, NHAN_VIEN | A.5 |
-| 09 | LICH_SU_DANG_NHAP | NGUOI_DUNG | A.6 |
-| 10 | TAI_KHOAN | KHACH_HANG, LOAI_TAI_KHOAN, CHI_NHANH | A.8 |
-| 11 | TIET_KIEM | TAI_KHOAN, BIEU_LAI_SUAT | A.9 |
-| 12 | GIAO_DICH | NGUOI_DUNG, CHI_NHANH, chính nó | A.10 |
-| 13 | BUT_TOAN | GIAO_DICH, TAI_KHOAN | A.11 |
-| 14 | PHONG_TOA | TAI_KHOAN, NGUOI_DUNG | A.12 |
-| 15 | SO_DU_CUOI_NGAY | TAI_KHOAN | A.13 |
-| 16 | LAN_CHOT_SO | NGUOI_DUNG | A.16 |
-| 17 | YEU_CAU | NGUOI_DUNG | A.17 |
-| 18 | NHAT_KY_KIEM_TOAN | (không có khóa ngoại) | A.14 |
+Đủ 17 bảng. Hai chỉ mục duy nhất theo hàm đã có cùng bảng vì là quy tắc nghiệp vụ: một tài khoản nội bộ mỗi mục đích mỗi chi nhánh (BR20), một phong tỏa đang mở mỗi tài khoản (BR21).
 
-Sau 17 bảng mới đến trigger, view, package và GRANT cho `DT08_APP`, `DT08_READ`. Trigger và package cần thêm `splitStatements:false endDelimiter:/` trên dòng `--changeset`.
+## Việc tiếp theo
+
+1. **Trigger** (mục 3.6): bút toán bất biến, cân Nợ – Có, ghi nhật ký kiểm toán, vai trò khớp loại người dùng, cây chi nhánh không có chu trình, chặn sửa `ngay_dao_han`.
+2. **View**: V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY.
+3. **Package**: context CTX_NGAN_HANG, chữ ký (`.pks`) trước để backend gọi thử, thân thật sau; cấp EXECUTE cho `DT08_APP`.
+4. **Dữ liệu demo**: ≥ 10.000 giao dịch, ≥ 100.000 bút toán.
+5. **Chỉ mục hiệu năng**: BUT_TOAN (tk_id, gd_id), TAI_KHOAN (kh_id, trang_thai, so_tai_khoan, so_du), chỉ mục hàm cho tài khoản đang hoạt động, GIAO_DICH (ngay_hach_toan, loai_gd), NHAT_KY_KIEM_TOAN (ten_bang, thoi_gian). Chụp EXPLAIN PLAN trước, tạo chỉ mục, chụp lại.
+
+Trigger và package cần thêm `splitStatements:false endDelimiter:/` trên dòng `--changeset`.
