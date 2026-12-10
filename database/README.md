@@ -37,7 +37,8 @@ SELECT * FROM loai_tai_khoan;
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
 - **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới.
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
-- Đặt tên theo database-conventions.md: `PK_`, `FK_`, `CK_`, `UQ_`, `IDX_` + tên bảng.
+- Đặt tên, kiểu dữ liệu, cách viết PL/SQL: theo `contract/database-conventions.md`.
+- Dữ liệu demo nằm trong changeset riêng có `context:demo`. `update` không truyền `--contexts` thì nạp cả dữ liệu demo.
 
 ## Các changeset đã có
 
@@ -53,15 +54,13 @@ SELECT * FROM loai_tai_khoan;
 | 15–17 | PHONG_TOA, SO_DU_CUOI_NGAY, LAN_CHOT_SO | A.12, A.13, A.16 |
 | 18–19 | YEU_CAU, NHAT_KY_KIEM_TOAN | A.17, A.14 |
 | 20 | Quyền trên 13 bảng mới | mục 3.5 |
+| 21 | Dữ liệu khởi tạo (mọi môi trường): 3 chi nhánh, quản trị viên, 6 tài khoản nội bộ, cấp quỹ | BR20, BR22 |
+| 22 | Dữ liệu demo (`context:demo`): nhân viên, khách hàng, tài khoản, giao dịch mẫu | `contract/seed-data.md` |
 
 Đủ 17 bảng. Hai chỉ mục duy nhất theo hàm đã có cùng bảng vì là quy tắc nghiệp vụ: một tài khoản nội bộ mỗi mục đích mỗi chi nhánh (BR20), một phong tỏa đang mở mỗi tài khoản (BR21).
 
-## Việc tiếp theo
+## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
-1. **Trigger** (mục 3.6): bút toán bất biến, cân Nợ – Có, ghi nhật ký kiểm toán, vai trò khớp loại người dùng, cây chi nhánh không có chu trình, chặn sửa `ngay_dao_han`.
-2. **View**: V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY.
-3. **Package**: context CTX_NGAN_HANG, chữ ký (`.pks`) trước để backend gọi thử, thân thật sau; cấp EXECUTE cho `DT08_APP`.
-4. **Dữ liệu demo**: ≥ 10.000 giao dịch, ≥ 100.000 bút toán.
-5. **Chỉ mục hiệu năng**: BUT_TOAN (tk_id, gd_id), TAI_KHOAN (kh_id, trang_thai, so_tai_khoan, so_du), chỉ mục hàm cho tài khoản đang hoạt động, GIAO_DICH (ngay_hach_toan, loai_gd), NHAT_KY_KIEM_TOAN (ten_bang, thoi_gian). Chụp EXPLAIN PLAN trước, tạo chỉ mục, chụp lại.
-
-Trigger và package cần thêm `splitStatements:false endDelimiter:/` trên dòng `--changeset`.
+1. **M1**: đã có `contract/seed-data.md`, `error-codes.md`, `database-conventions.md`. Còn khai báo 4 package (`database/package/*.pks`) kèm thân stub, context CTX_NGAN_HANG, cấp EXECUTE cho `DT08_APP`.
+2. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger của Bảng 3.6; 3 view V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY.
+3. **M4**: chốt sổ và PKG_BAO_CAO; dữ liệu demo lớn (≥ 10.000 giao dịch, ≥ 100.000 bút toán); chỉ mục hiệu năng (BUT_TOAN (tk_id, gd_id), TAI_KHOAN (kh_id, trang_thai, so_tai_khoan, so_du), chỉ mục hàm cho tài khoản đang hoạt động, GIAO_DICH (ngay_hach_toan, loai_gd), NHAT_KY_KIEM_TOAN (ten_bang, thoi_gian)) với EXPLAIN PLAN trước và sau; kịch bản deadlock; test utPLSQL.
