@@ -1,12 +1,12 @@
 # Bảng mã lỗi DT08
 
-Nguồn chung cho cả nhóm. Package báo lỗi nghiệp vụ bằng `RAISE_APPLICATION_ERROR` với mã trong bảng này. Backend có **một lớp duy nhất** đổi mã Oracle sang `code` và HTTP; mã không có trong bảng thì trả 500 và không lộ thông báo gốc của Oracle. Web và Android xử lý theo `code`, không theo câu chữ.
+Nội dung theo bảng mã lỗi trong tài liệu chuẩn của nhóm. Cột Mã Oracle và ý nghĩa do TV1 giữ, cột code (API) và HTTP do TV3 giữ, cột Thông báo hiển thị do TV2 chốt câu chữ; web và Android dùng chung.
 
-**Ai giữ cột nào:** TV1 giữ mã Oracle và ý nghĩa, TV3 giữ `code` và HTTP, TV2 chốt câu thông báo hiển thị. Sửa file này phải qua pull request có đủ cả ba người duyệt.
+Mọi lỗi trả cùng một dạng; web và Android xử lý theo code, không theo message. Package chỉ báo lỗi bằng `RAISE_APPLICATION_ERROR` với mã có trong bảng này. Backend có một lớp duy nhất đổi ORA-200xx sang code và HTTP theo file này; lỗi không có trong bảng trả 500, không lộ thông báo gốc của Oracle.
 
-**Quy tắc:** mã mới chỉ thêm vào cuối. Mã cũ không đổi số, không đổi tên.
+Mã mới chỉ được thêm vào cuối; mã cũ không đổi số, không đổi tên.
 
-| Mã Oracle | code (API) | HTTP | Ý nghĩa: khi nào báo | Thông báo hiển thị |
+| Mã Oracle | code (API) | HTTP | Ý nghĩa (TV1) | Thông báo hiển thị (TV2 chốt câu chữ) |
 |---|---|---|---|---|
 | -20001 | INSUFFICIENT_FUNDS | 422 | Không đủ số dư, hoặc số dư sau giao dịch thấp hơn mức tối thiểu của loại tài khoản (BR02) | Số dư không đủ để thực hiện giao dịch |
 | -20002 | ACCOUNT_FROZEN | 422 | Ghi nợ tài khoản đang bị phong tỏa (BR06) | Tài khoản đang bị phong tỏa |
@@ -35,14 +35,3 @@ Nguồn chung cho cả nhóm. Package báo lỗi nghiệp vụ bằng `RAISE_APP
 | (backend) | ACCOUNT_LOCKED | 423 | Đăng nhập đang bị tạm khóa do sai nhiều lần (BR12) | Tài khoản đăng nhập đang bị tạm khóa |
 | (backend) | FORBIDDEN | 403 | Token hợp lệ nhưng vai trò không được dùng endpoint này | Bạn không có quyền truy cập |
 | (backend) | INVALID_REQUEST | 400 | Dữ liệu vào sai định dạng: thiếu trường, sai kiểu, `Idempotency-Key` không phải UUID | Dữ liệu gửi lên không hợp lệ |
-
-## Mã dành riêng cho lỗi toàn vẹn nội bộ
-
-Khoảng **-20100 đến -20199** dành cho trigger khi chặn dữ liệu sai, ví dụ bút toán bị sửa hay giao dịch lệch Nợ – Có. Lỗi này chỉ xảy ra khi có lỗi lập trình hoặc ai đó ghi thẳng vào bảng, không phải lỗi của người dùng, nên backend trả 500 như mọi mã không có trong bảng trên. Từng mã cụ thể được thêm vào đây cùng lúc với trigger (mốc M3).
-
-## Lỗi Oracle backend nên chặn trước
-
-Backend kiểm tra dữ liệu vào để các lỗi sau không bao giờ xảy ra; nếu vẫn xảy ra thì trả 500:
-
-- **ORA-12899** (giá trị quá dài): cột chữ tính độ dài theo **byte**, chữ có dấu chiếm 2–3 byte. Xem `database-conventions.md`.
-- **ORA-00001** (trùng khóa) khi tạo khách hàng hoặc người dùng: kiểm tra trùng CCCD, tên đăng nhập trước và trả `INVALID_REQUEST`.
