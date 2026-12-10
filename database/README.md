@@ -37,6 +37,7 @@ SELECT * FROM loai_tai_khoan;
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
 - **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới.
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
+- Dữ liệu demo nằm trong changeset riêng có `context:demo`. `update` không truyền `--contexts` thì nạp cả dữ liệu demo.
 - Đặt tên ràng buộc đúng mẫu của tài liệu chuẩn: `PK_<BẢNG>`, `FK_<BẢNG>_<BẢNG CHA>`, `CK_<BẢNG>_<CỘT>`, `UQ_<BẢNG>_<CỘT>`, `IDX_<BẢNG>_<CỘT>`. Ràng buộc hoặc chỉ mục trên nhiều cột thì ghi đủ các cột theo thứ tự trong bảng. Bảng có hai khóa ngoại tới cùng một bảng cha thì thêm tên cột khóa ngoại vào cuối.
 
 ## Các changeset đã có
@@ -57,6 +58,8 @@ SELECT * FROM loai_tai_khoan;
 | 22 | Xóa dữ liệu seed cũ nếu có, bảng rỗng thì identity đếm lại từ 1 | |
 | 23 | Đổi kiểu khóa đại diện và khóa ngoại trỏ tới chúng về `NUMBER(10)` | tài liệu chuẩn |
 | 24 | Đổi tên 6 cột khóa ngoại về đúng tên khóa chính chúng trỏ tới | tài liệu chuẩn |
+| 25 | Dữ liệu khởi tạo (mọi môi trường): 3 chi nhánh, quản trị viên, 6 tài khoản nội bộ, cấp quỹ | BR20, BR22 |
+| 26 | Dữ liệu demo (`context:demo`): nhân viên, khách hàng, tài khoản, giao dịch mẫu | `contract/seed-data.md` |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
