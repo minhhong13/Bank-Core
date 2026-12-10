@@ -27,3 +27,13 @@ databaseChangeLog:
   - include: { file: changes/20261210-24-doi-ten-cot-khoa-ngoai.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261210-25-du-lieu-khoi-tao.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261210-26-du-lieu-demo.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-27-ctx-ngan-hang.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-28-pkg-auth-khai-bao.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-29-pkg-tai-khoan-khai-bao.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-30-pkg-giao-dich-khai-bao.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-31-pkg-bao-cao-khai-bao.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-32-pkg-auth-than.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-33-pkg-tai-khoan-than.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-34-pkg-giao-dich-than.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-35-pkg-bao-cao-than.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-36-grant-execute-package.sql, relativeToChangelogFile: true }

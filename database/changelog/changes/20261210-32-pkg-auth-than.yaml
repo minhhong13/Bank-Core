@@ -1,0 +1,21 @@
+# Thân PKG_AUTH. Mã nguồn ở database/package/pkg_auth.pkb.
+# Bản M1 là stub; bản thật thay nội dung file này ở các mốc sau, phần khai báo giữ nguyên.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy và phép chia trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261210-32-pkg-auth-than
+      author: tv1
+      runOnChange: true
+      comment: "Thân PKG_AUTH. M1: dat_phien, xoa_phien là bản thật, bốn thủ tục còn lại là stub."
+      changes:
+        - sqlFile:
+            path: ../../package/pkg_auth.pkb
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP PACKAGE BODY pkg_auth

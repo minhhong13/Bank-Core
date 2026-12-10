@@ -1,0 +1,21 @@
+# Thân PKG_GIAO_DICH. Mã nguồn ở database/package/pkg_giao_dich.pkb.
+# Bản M1 là stub; bản thật thay nội dung file này ở các mốc sau, phần khai báo giữ nguyên.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy và phép chia trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261210-34-pkg-giao-dich-than
+      author: tv1
+      runOnChange: true
+      comment: "Thân PKG_GIAO_DICH. M1 là stub trả dữ liệu cố định theo contract/seed-data.md."
+      changes:
+        - sqlFile:
+            path: ../../package/pkg_giao_dich.pkb
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP PACKAGE BODY pkg_giao_dich

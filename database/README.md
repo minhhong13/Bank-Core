@@ -32,10 +32,10 @@ SELECT * FROM loai_tai_khoan;
 
 ## Quy tắc
 
-- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`.
+- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`. Riêng package dùng file `YYYYMMDD-NN-mo-ta.yaml` trỏ tới mã nguồn trong `database/package/` (xem mục Package).
 - Dòng `--comment:` giữ ngắn, dưới khoảng 150 ký tự: Liquibase lưu nó vào cột 255 byte, mà chữ có dấu chiếm 2–3 byte. Giải thích dài viết thành các dòng `--` bên dưới.
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
-- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới.
+- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới. Ngoại lệ là mã nguồn package trong `database/package/` (xem mục Package).
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
 - Dữ liệu demo nằm trong changeset riêng có `context:demo`. `update` không truyền `--contexts` thì nạp cả dữ liệu demo.
 - Đặt tên ràng buộc đúng mẫu của tài liệu chuẩn: `PK_<BẢNG>`, `FK_<BẢNG>_<BẢNG CHA>`, `CK_<BẢNG>_<CỘT>`, `UQ_<BẢNG>_<CỘT>`, `IDX_<BẢNG>_<CỘT>`. Ràng buộc hoặc chỉ mục trên nhiều cột thì ghi đủ các cột theo thứ tự trong bảng. Bảng có hai khóa ngoại tới cùng một bảng cha thì thêm tên cột khóa ngoại vào cuối.
@@ -60,16 +60,35 @@ SELECT * FROM loai_tai_khoan;
 | 24 | Đổi tên 6 cột khóa ngoại về đúng tên khóa chính chúng trỏ tới | tài liệu chuẩn |
 | 25 | Dữ liệu khởi tạo (mọi môi trường): 3 chi nhánh, quản trị viên, 6 tài khoản nội bộ, cấp quỹ | BR20, BR22 |
 | 26 | Dữ liệu demo (`context:demo`): nhân viên, khách hàng, tài khoản, giao dịch mẫu | `contract/seed-data.md` |
+| 27 | Application context `CTX_NGAN_HANG`, chỉ PKG_AUTH đặt được | BR27 |
+| 28–31 | Phần khai báo PKG_AUTH, PKG_TAI_KHOAN, PKG_GIAO_DICH, PKG_BAO_CAO | Bảng 4.1 |
+| 32–35 | Thân 4 package: bản M1 là stub | tài liệu chuẩn, `contract/seed-data.md` |
+| 36 | Quyền EXECUTE trên 4 package cho DT08_APP; dừng nếu package chưa biên dịch sạch | mục 3.5 |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
 Đủ 17 bảng. Hai chỉ mục duy nhất theo hàm đã có cùng bảng vì là quy tắc nghiệp vụ: một tài khoản nội bộ mỗi mục đích mỗi chi nhánh (BR20), một phong tỏa đang mở mỗi tài khoản (BR21).
 
+## Package (`database/package/`)
+
+Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Đây là ngoại lệ duy nhất của quy tắc không sửa file đã chạy.
+
+- **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi chuẩn của tài liệu chuẩn: mở issue, pull request có TV3 duyệt, ghi `CHANGES.md`. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
+- **`.pkb` thay dần**: stub ở M1, PKG_AUTH thật trước M2, PKG_TAI_KHOAN và PKG_GIAO_DICH ở M3, PKG_BAO_CAO và `tinh_lai` ở M4.
+- **Stub M1** trả dữ liệu cố định theo `contract/seed-data.md`, không đọc, không ghi bảng, chưa kiểm tra vai trò. Số tiền 999999999 báo -20001; tài khoản không có trong seed (ví dụ tk_id 0, số 0000000000) báo -20005. Giá trị trả về của từng thủ tục ghi ở đầu mỗi file `.pkb`. `dat_phien`, `xoa_phien` đã là bản thật.
+- **Backend gọi package** bằng tài khoản DT08_APP, ghi kèm schema chủ: `DT08_OWNER.PKG_GIAO_DICH.CHUYEN_TIEN(...)`, hoặc chạy `ALTER SESSION SET CURRENT_SCHEMA = DT08_OWNER` khi mở kết nối.
+- **Oracle tạo package có lỗi biên dịch mà Liquibase không báo lỗi.** Changeset 36 kiểm tra đủ 8 đối tượng VALID trước khi cấp quyền. Sau mỗi lần sửa `.pkb` và chạy `update`, kiểm tra lại:
+
+```sql
+SELECT object_name, object_type, status FROM user_objects WHERE object_name LIKE 'PKG\_%' ESCAPE '\' ORDER BY 1, 2;
+SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, sequence;
+```
+
 ## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
-1. **M1**: `contract/database-conventions.md`, `error-codes.md` (cột Oracle), `seed-data.md`; khai báo 4 package (`database/package/*.pks`) kèm thân stub.
+1. **Trước M2**: thân thật PKG_AUTH (đăng nhập, đổi mật khẩu, đổi vai trò, khóa người dùng).
 2. **M2**: changelog 17 bảng chạy sạch; Phụ lục A khớp changelog; vai trò CSDL và GRANT.
 3. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger; các view.
 4. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
 
-Trigger và package cần thêm `splitStatements:false endDelimiter:/` trên dòng `--changeset`.
+Trigger viết thành file SQL có `splitStatements:false endDelimiter:/` trên dòng `--changeset`, như changeset 22.
