@@ -54,6 +54,11 @@ SELECT * FROM loai_tai_khoan;
 | 18–19 | YEU_CAU, NHAT_KY_KIEM_TOAN | A.17, A.14 |
 | 20 | Quyền trên 13 bảng mới | mục 3.5 |
 | 21 | Đổi tên ràng buộc và chỉ mục của 01–20 cho đúng mẫu đặt tên | tài liệu chuẩn |
+| 22 | Xóa dữ liệu seed cũ nếu có, bảng rỗng thì identity đếm lại từ 1 | |
+| 23 | Đổi kiểu khóa đại diện và khóa ngoại trỏ tới chúng về `NUMBER(10)` | tài liệu chuẩn |
+| 24 | Đổi tên 6 cột khóa ngoại về đúng tên khóa chính chúng trỏ tới | tài liệu chuẩn |
+
+Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
 Đủ 17 bảng. Hai chỉ mục duy nhất theo hàm đã có cùng bảng vì là quy tắc nghiệp vụ: một tài khoản nội bộ mỗi mục đích mỗi chi nhánh (BR20), một phong tỏa đang mở mỗi tài khoản (BR21).
 
