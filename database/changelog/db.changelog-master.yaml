@@ -22,3 +22,8 @@ databaseChangeLog:
   - include: { file: changes/20261210-19-nhat-ky-kiem-toan.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261210-20-grant-bang-nghiep-vu.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261210-21-doi-ten-rang-buoc.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-22-xoa-du-lieu-seed-cu.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-23-doi-kieu-khoa-dai-dien.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-24-doi-ten-cot-khoa-ngoai.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-25-du-lieu-khoi-tao.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-26-du-lieu-demo.sql, relativeToChangelogFile: true }

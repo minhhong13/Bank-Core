@@ -2,7 +2,7 @@
 
 TV1 ban hành. Đây là bộ dữ liệu cố định dùng chung cho CSDL thật, mock của backend và thân stub package. Cả ba người dùng đúng bộ này. Cần thêm hay đổi thì đề nghị TV1, không tự sửa.
 
-- **CSDL:** nạp bằng changeset `20261210-21-du-lieu-khoi-tao` (mọi môi trường) và `20261210-22-du-lieu-demo` (`context:demo`). Hai changeset và file này khớp nhau từng con số. Muốn đổi dữ liệu thì viết changeset mới rồi cập nhật file này.
+- **CSDL:** nạp bằng changeset `20261210-25-du-lieu-khoi-tao` (mọi môi trường) và `20261210-26-du-lieu-demo` (`context:demo`). Hai changeset và file này khớp nhau từng con số. Muốn đổi dữ liệu thì viết changeset mới rồi cập nhật file này.
 - **Ngày bắt đầu hoạt động:** 2026-12-01, ngày của các giao dịch CAP_QUY. Chốt sổ (UC19) chạy lần lượt từ ngày này (BR22).
 - **Mật khẩu demo:** `Demo1234` cho cả 4 người dùng, lưu dạng bcrypt `$2a$10$`. Chỉ dùng cho môi trường học tập.
 - **Định danh:** dùng số tài khoản, tên đăng nhập, số CCCD, mã chi nhánh. Cột id dự kiến là số Oracle sinh khi nạp vào CSDL mới; dùng để thử nhanh, không ghi cứng trong code.
