@@ -7,3 +7,17 @@ databaseChangeLog:
   - include: { file: changes/20261209-04-bieu-lai-suat.sql,  relativeToChangelogFile: true }
   - include: { file: changes/20261209-05-du-lieu-danh-muc.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261210-06-grant-danh-muc.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-07-khach-hang.sql,        relativeToChangelogFile: true }
+  - include: { file: changes/20261210-08-nhan-vien.sql,         relativeToChangelogFile: true }
+  - include: { file: changes/20261210-09-nguoi-dung.sql,        relativeToChangelogFile: true }
+  - include: { file: changes/20261210-10-lich-su-dang-nhap.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-11-tai-khoan.sql,         relativeToChangelogFile: true }
+  - include: { file: changes/20261210-12-tiet-kiem.sql,         relativeToChangelogFile: true }
+  - include: { file: changes/20261210-13-giao-dich.sql,         relativeToChangelogFile: true }
+  - include: { file: changes/20261210-14-but-toan.sql,          relativeToChangelogFile: true }
+  - include: { file: changes/20261210-15-phong-toa.sql,         relativeToChangelogFile: true }
+  - include: { file: changes/20261210-16-so-du-cuoi-ngay.sql,   relativeToChangelogFile: true }
+  - include: { file: changes/20261210-17-lan-chot-so.sql,       relativeToChangelogFile: true }
+  - include: { file: changes/20261210-18-yeu-cau.sql,           relativeToChangelogFile: true }
+  - include: { file: changes/20261210-19-nhat-ky-kiem-toan.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261210-20-grant-bang-nghiep-vu.sql, relativeToChangelogFile: true }
