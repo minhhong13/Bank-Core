@@ -37,7 +37,7 @@ SELECT * FROM loai_tai_khoan;
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
 - **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới.
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
-- Đặt tên theo database-conventions.md: `PK_`, `FK_`, `CK_`, `UQ_`, `IDX_` + tên bảng.
+- Đặt tên ràng buộc đúng mẫu của tài liệu chuẩn: `PK_<BẢNG>`, `FK_<BẢNG>_<BẢNG CHA>`, `CK_<BẢNG>_<CỘT>`, `UQ_<BẢNG>_<CỘT>`, `IDX_<BẢNG>_<CỘT>`. Ràng buộc hoặc chỉ mục trên nhiều cột thì ghi đủ các cột theo thứ tự trong bảng. Bảng có hai khóa ngoại tới cùng một bảng cha thì thêm tên cột khóa ngoại vào cuối.
 
 ## Các changeset đã có
 
@@ -53,15 +53,15 @@ SELECT * FROM loai_tai_khoan;
 | 15–17 | PHONG_TOA, SO_DU_CUOI_NGAY, LAN_CHOT_SO | A.12, A.13, A.16 |
 | 18–19 | YEU_CAU, NHAT_KY_KIEM_TOAN | A.17, A.14 |
 | 20 | Quyền trên 13 bảng mới | mục 3.5 |
+| 21 | Đổi tên ràng buộc và chỉ mục của 01–20 cho đúng mẫu đặt tên | tài liệu chuẩn |
 
 Đủ 17 bảng. Hai chỉ mục duy nhất theo hàm đã có cùng bảng vì là quy tắc nghiệp vụ: một tài khoản nội bộ mỗi mục đích mỗi chi nhánh (BR20), một phong tỏa đang mở mỗi tài khoản (BR21).
 
-## Việc tiếp theo
+## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
-1. **Trigger** (mục 3.6): bút toán bất biến, cân Nợ – Có, ghi nhật ký kiểm toán, vai trò khớp loại người dùng, cây chi nhánh không có chu trình, chặn sửa `ngay_dao_han`.
-2. **View**: V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY.
-3. **Package**: context CTX_NGAN_HANG, chữ ký (`.pks`) trước để backend gọi thử, thân thật sau; cấp EXECUTE cho `DT08_APP`.
-4. **Dữ liệu demo**: ≥ 10.000 giao dịch, ≥ 100.000 bút toán.
-5. **Chỉ mục hiệu năng**: BUT_TOAN (tk_id, gd_id), TAI_KHOAN (kh_id, trang_thai, so_tai_khoan, so_du), chỉ mục hàm cho tài khoản đang hoạt động, GIAO_DICH (ngay_hach_toan, loai_gd), NHAT_KY_KIEM_TOAN (ten_bang, thoi_gian). Chụp EXPLAIN PLAN trước, tạo chỉ mục, chụp lại.
+1. **M1**: `contract/database-conventions.md`, `error-codes.md` (cột Oracle), `seed-data.md`; khai báo 4 package (`database/package/*.pks`) kèm thân stub.
+2. **M2**: changelog 17 bảng chạy sạch; Phụ lục A khớp changelog; vai trò CSDL và GRANT.
+3. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger; các view.
+4. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
 
 Trigger và package cần thêm `splitStatements:false endDelimiter:/` trên dòng `--changeset`.
