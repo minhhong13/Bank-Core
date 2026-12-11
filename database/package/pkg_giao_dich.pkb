@@ -1,6 +1,7 @@
 CREATE OR REPLACE PACKAGE BODY pkg_giao_dich AS
     -- Thân thật của PKG_GIAO_DICH (M3), thay bản stub M1. Phần khai báo (pkg_giao_dich.pks) giữ nguyên.
     -- tinh_lai làm thật ở M4 cùng chốt sổ; hiện chỉ kiểm tra vai trò rồi trả 2, 0 như stub.
+    -- nap_tien_mo_tai_khoan và tat_toan chỉ PKG_TAI_KHOAN gọi được (ACCESSIBLE BY), xem phần khai báo.
     --
     -- Trình tự chung của chuyen_tien, nap_tien, rut_tien, hoan_tac:
     --   1. Kiểm tra p_nguoi_id trùng ND_ID trong ngữ cảnh CTX_NGAN_HANG và vai trò được phép (BR27).
@@ -846,5 +847,66 @@ CREATE OR REPLACE PACKAGE BODY pkg_giao_dich AS
         END IF;
         RETURN CASE WHEN trong_han_muc(l_tk, p_so_tien, ngay_nghiep_vu) THEN 1 ELSE 0 END;
     END kiem_tra_han_muc;
+
+    PROCEDURE nap_tien_mo_tai_khoan(
+        p_tk_id          IN  NUMBER,
+        p_so_tien        IN  NUMBER,
+        p_ma_tham_chieu  IN  VARCHAR2,
+        p_nguoi_id       IN  NUMBER,
+        o_gd_id          OUT NUMBER
+    ) ACCESSIBLE BY (PACKAGE pkg_tai_khoan) IS
+        l_so_du NUMBER;
+    BEGIN
+        -- mo_tai_khoan đã ghi YEU_CAU và kiểm tra tham số; kiểm tra lại vai trò và số tiền cho chắc (BR27)
+        kiem_tra_quyen(p_nguoi_id, 'GIAO_DICH_VIEN');
+        kiem_tra_so_tien(p_so_tien);
+        ghi_nap_tien(p_tk_id, p_so_tien, 'Tiền gửi ban đầu', p_ma_tham_chieu, p_nguoi_id, TRUE, o_gd_id, l_so_du);
+    END nap_tien_mo_tai_khoan;
+
+    PROCEDURE tat_toan(
+        p_tk_id          IN  NUMBER,
+        p_tk_nhan_id     IN  NUMBER,
+        p_ma_tham_chieu  IN  VARCHAR2,
+        p_nguoi_id       IN  NUMBER,
+        o_gd_id          OUT NUMBER
+    ) ACCESSIBLE BY (PACKAGE pkg_tai_khoan) IS
+        l_doi_ung  NUMBER;
+        l_tk       t_tk;
+        l_quy      t_tk;
+        l_ds       t_ds_so;
+        l_ngay     DATE;
+    BEGIN
+        -- dong_tai_khoan đã ghi YEU_CAU, khóa và kiểm tra hai tài khoản (UC13 bước 4). Khóa lại theo cùng thứ tự
+        -- không chờ gì vì dòng đã do chính giao dịch này giữ. Tất toán không áp số dư tối thiểu và hạn mức (BR02, BR07).
+        kiem_tra_quyen(p_nguoi_id, 'GIAO_DICH_VIEN');
+        IF p_tk_nhan_id IS NOT NULL THEN
+            l_doi_ung := p_tk_nhan_id;
+        ELSE
+            l_doi_ung := tk_quy(cn_id_phien);
+        END IF;
+        l_ds(1) := p_tk_id;
+        l_ds(2) := l_doi_ung;
+        khoa_theo_thu_tu(l_ds);
+        l_tk    := doc_tk(p_tk_id);
+        o_gd_id := NULL;
+        IF l_tk.so_du <= 0 THEN
+            RETURN;
+        END IF;
+        -- Chi tiền mặt không được vượt tồn quỹ của chi nhánh (BR20, UC13 5a)
+        IF p_tk_nhan_id IS NULL THEN
+            l_quy := doc_tk(l_doi_ung);
+            IF -l_quy.so_du < l_tk.so_du THEN
+                RAISE_APPLICATION_ERROR(-20016, 'CASH_INSUFFICIENT: tồn quỹ ' || (-l_quy.so_du)
+                    || ' không đủ chi tất toán ' || l_tk.so_du || ' (BR20)');
+            END IF;
+        END IF;
+        l_ngay := ngay_nghiep_vu;
+        ghi_giao_dich('TAT_TOAN', l_tk.so_du, 'Tất toán tài khoản ' || l_tk.so_tai_khoan, p_ma_tham_chieu, p_nguoi_id,
+                      cn_id_phien, NULL, l_ngay,
+                      p_tk_id, 'NO', l_tk.so_du,
+                      l_doi_ung, 'CO', l_tk.so_du,
+                      NULL, NULL, NULL,
+                      o_gd_id);
+    END tat_toan;
 END pkg_giao_dich;
 /

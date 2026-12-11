@@ -2,6 +2,19 @@
 
 Ghi theo quy trình đổi chuẩn trong tài liệu chuẩn của nhóm. Mới nhất ở trên.
 
+## 2026-12-11 – Thêm 2 thủ tục nội bộ vào phần khai báo PKG_GIAO_DICH (M3)
+
+**Vì sao:** UC07 bước 6 yêu cầu ghi tiền gửi ban đầu bằng thủ tục nội bộ dùng chung với nap_tien. Bảng 3.4 chỉ cho PKG_GIAO_DICH cập nhật so_du, nên tất toán (UC13) cũng phải ghi qua PKG_GIAO_DICH. PKG_TAI_KHOAN chỉ gọi được thủ tục của package khác khi thủ tục đó có trong phần khai báo. Mục 5.4 cho phép thêm thủ tục; 22 thủ tục của Bảng 4.1 giữ nguyên tên, kiểu và thứ tự tham số.
+
+**Ai bị ảnh hưởng:** không ai phải sửa gì. Hai thủ tục có `ACCESSIBLE BY (PACKAGE pkg_tai_khoan)`, backend gọi thẳng sẽ bị Oracle từ chối (PLS-00904).
+
+**Áp dụng:** changeset 30 (khai báo), 33, 34 (thân) chạy lại theo runOnChange.
+
+| Thủ tục | Dùng cho | Lỗi |
+|---|---|---|
+| `nap_tien_mo_tai_khoan(p_tk_id, p_so_tien, p_ma_tham_chieu, p_nguoi_id; OUT o_gd_id)` | Tiền gửi ban đầu khi mở tài khoản (UC07 bước 6) | -20003, -20005, -20007, -20013, -20015, -20022 |
+| `tat_toan(p_tk_id, p_tk_nhan_id, p_ma_tham_chieu, p_nguoi_id; OUT o_gd_id)` | Giao dịch TAT_TOAN khi đóng tài khoản (UC13 bước 5) | -20015, -20016, -20022 |
+
 ## 2026-12-11 – Thêm mã lỗi -20023, -20024 cho trigger (contract/error-codes.md)
 
 **Vì sao:** bảng mã lỗi -20001 đến -20022 chưa có mã nào cho trigger. UC17 bước 2b cần TRG_ND_VAI_TRO từ chối khi vai trò không khớp loại người dùng để backend trả INVALID_REQUEST. Các trigger giữ toàn vẹn dữ liệu (TRG_BUT_TOAN_BAT_BIEN, TRG_GD_CAN_BANG, TRG_CN_KHONG_CHU_TRINH, trigger chặn sửa ngày đáo hạn) cần một mã riêng. Mục 5.4 cho phép thêm mã lỗi; mã cũ không đổi số, không đổi tên.

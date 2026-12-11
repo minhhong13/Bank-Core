@@ -73,5 +73,27 @@ CREATE OR REPLACE PACKAGE pkg_giao_dich AS
         p_tk_id    IN NUMBER,
         p_so_tien  IN NUMBER
     ) RETURN NUMBER;
+
+    -- Hai thủ tục dưới thêm ở M3, không có trong Bảng 4.1: phần dùng chung với PKG_TAI_KHOAN. Bảng 3.4 chỉ cho
+    -- PKG_GIAO_DICH cập nhật so_du, nên tiền gửi ban đầu (UC07 bước 6) và tất toán (UC13) ghi qua đây.
+    -- ACCESSIBLE BY: chỉ PKG_TAI_KHOAN gọi được, backend và DT08_APP không gọi được dù có quyền EXECUTE.
+
+    -- Tiền gửi ban đầu khi mở tài khoản (UC07 bước 6): phần ghi dùng chung với nap_tien, nhận cả tài khoản tiết kiệm; mã tham chiếu là mã của yêu cầu mở tài khoản. Vai trò: GIAO_DICH_VIEN. Lỗi: -20003, -20005, -20007, -20013, -20015, -20022. BR04, BR18, BR19, BR20.
+    PROCEDURE nap_tien_mo_tai_khoan(
+        p_tk_id          IN  NUMBER,
+        p_so_tien        IN  NUMBER,
+        p_ma_tham_chieu  IN  VARCHAR2,
+        p_nguoi_id       IN  NUMBER,
+        o_gd_id          OUT NUMBER
+    ) ACCESSIBLE BY (PACKAGE pkg_tai_khoan);
+
+    -- Giao dịch TAT_TOAN chi toàn bộ số dư sang tài khoản p_tk_nhan_id, hoặc tiền mặt từ quỹ chi nhánh người thực hiện khi p_tk_nhan_id NULL; o_gd_id NULL khi số dư bằng 0. Vai trò: GIAO_DICH_VIEN. Lỗi: -20015, -20016, -20022. BR02, BR07, BR09, BR20.
+    PROCEDURE tat_toan(
+        p_tk_id          IN  NUMBER,
+        p_tk_nhan_id     IN  NUMBER,
+        p_ma_tham_chieu  IN  VARCHAR2,
+        p_nguoi_id       IN  NUMBER,
+        o_gd_id          OUT NUMBER
+    ) ACCESSIBLE BY (PACKAGE pkg_tai_khoan);
 END pkg_giao_dich;
 /
