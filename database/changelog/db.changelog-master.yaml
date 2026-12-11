@@ -39,3 +39,7 @@ databaseChangeLog:
   - include: { file: changes/20261210-36-grant-execute-package.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261211-37-vai-tro-csdl.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261211-38-gan-vai-tro-csdl.sql, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-39-v-sao-ke.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-40-v-tai-khoan-cong-khai.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-41-v-tong-hop-ngay.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-42-grant-view.sql, relativeToChangelogFile: true }

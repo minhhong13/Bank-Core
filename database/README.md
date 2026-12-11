@@ -32,10 +32,10 @@ SELECT * FROM loai_tai_khoan;
 
 ## Quy tắc
 
-- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`. Riêng package dùng file `YYYYMMDD-NN-mo-ta.yaml` trỏ tới mã nguồn trong `database/package/` (xem mục Package).
+- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`. Riêng package và view dùng file `YYYYMMDD-NN-mo-ta.yaml` trỏ tới mã nguồn trong `database/package/`, `database/view/` (xem mục Package).
 - Dòng `--comment:` giữ ngắn, dưới khoảng 150 ký tự: Liquibase lưu nó vào cột 255 byte, mà chữ có dấu chiếm 2–3 byte. Giải thích dài viết thành các dòng `--` bên dưới.
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
-- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới. Ngoại lệ là mã nguồn package trong `database/package/` (xem mục Package).
+- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới. Ngoại lệ là mã nguồn package, view trong `database/package/`, `database/view/` (xem mục Package).
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
 - Dữ liệu demo nằm trong changeset riêng có `context:demo`. `update` không truyền `--contexts` thì nạp cả dữ liệu demo.
 - Đặt tên ràng buộc đúng mẫu của tài liệu chuẩn: `PK_<BẢNG>`, `FK_<BẢNG>_<BẢNG CHA>`, `CK_<BẢNG>_<CỘT>`, `UQ_<BẢNG>_<CỘT>`, `IDX_<BẢNG>_<CỘT>`. Ràng buộc hoặc chỉ mục trên nhiều cột thì ghi đủ các cột theo thứ tự trong bảng. Bảng có hai khóa ngoại tới cùng một bảng cha thì thêm tên cột khóa ngoại vào cuối.
@@ -66,6 +66,8 @@ SELECT * FROM loai_tai_khoan;
 | 36 | Quyền EXECUTE trên 4 package cho DT08_APP; dừng nếu package chưa biên dịch sạch | mục 3.5 |
 | 37 | 3 vai trò CSDL: R_DT08_DOC, R_DT08_GHI_DANH_MUC, R_DT08_GOI_PACKAGE | mục 3.5 |
 | 38 | Gán vai trò cho DT08_APP, DT08_READ; thu hồi quyền cấp thẳng của 06, 20, 36 | mục 3.5 |
+| 39–41 | View V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY | Bảng 3.6 |
+| 42 | SELECT trên 3 view cho R_DT08_DOC | mục 3.5 |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
@@ -77,15 +79,25 @@ Quyền của tài khoản ứng dụng chia theo 3 loại ở mục 3.5, mỗi 
 
 | Vai trò | Quyền | Gán cho |
 |---|---|---|
-| R_DT08_DOC | SELECT 17 bảng | DT08_READ, DT08_APP |
+| R_DT08_DOC | SELECT 17 bảng và 3 view | DT08_READ, DT08_APP |
 | R_DT08_GHI_DANH_MUC | INSERT, UPDATE KHACH_HANG; INSERT, UPDATE (trang_thai) NHAN_VIEN; INSERT NGUOI_DUNG; UPDATE (hạn mức, phí) LOAI_TAI_KHOAN; INSERT BIEU_LAI_SUAT | DT08_APP |
 | R_DT08_GOI_PACKAGE | EXECUTE 4 package | DT08_APP |
 
 Thêm bảng, view hay package mới thì cấp quyền cho vai trò, không cấp cho tài khoản.
 
+## View (`database/view/`)
+
+Mỗi view một file `.sql`, changeset 39–41 trỏ tới chúng với `runOnChange: true` như package. Cột và cách dùng ghi ở đầu mỗi file.
+
+| View | Dùng cho | Ghi chú |
+|---|---|---|
+| V_SAO_KE | UC04 sao kê | Mỗi dòng một bút toán kèm giao dịch, sắp mới nhất trước theo ngay_hach_toan, gd_id, dong. Backend lọc theo tk_id và khoảng ngày |
+| V_TAI_KHOAN_CONG_KHAI | UC11 tra cứu | Tài khoản khách hàng trong phạm vi chi nhánh của phiên (CN_ID trong CTX_NGAN_HANG và chi nhánh cấp dưới), CCCD đã che. Chưa gọi dat_phien thì không có dòng nào |
+| V_TONG_HOP_NGAY | UC16 báo cáo | Theo ngày, loại, trạng thái, chi nhánh. Giao dịch tiền mặt tính theo chi nhánh của quỹ trong bút toán (BR20) |
+
 ## Package (`database/package/`)
 
-Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Đây là ngoại lệ duy nhất của quy tắc không sửa file đã chạy.
+Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Package và view (mục View) là hai ngoại lệ của quy tắc không sửa file đã chạy.
 
 - **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi chuẩn của tài liệu chuẩn: mở issue, pull request có TV3 duyệt, ghi `CHANGES.md`. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
 - **`.pkb` thay dần**: stub ở M1; PKG_AUTH đã là bản thật (M2); PKG_TAI_KHOAN và PKG_GIAO_DICH ở M3; PKG_BAO_CAO và `tinh_lai` ở M4.
@@ -101,7 +113,7 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 ## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
-2. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger; các view.
+2. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger. 3 view đã có (39–42).
 3. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
 
 Trigger viết thành file SQL có `splitStatements:false endDelimiter:/` trên dòng `--changeset`, như changeset 22.
