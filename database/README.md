@@ -62,7 +62,7 @@ SELECT * FROM loai_tai_khoan;
 | 26 | Dữ liệu demo (`context:demo`): nhân viên, khách hàng, tài khoản, giao dịch mẫu | `contract/seed-data.md` |
 | 27 | Application context `CTX_NGAN_HANG`, chỉ PKG_AUTH đặt được | BR27 |
 | 28–31 | Phần khai báo PKG_AUTH, PKG_TAI_KHOAN, PKG_GIAO_DICH, PKG_BAO_CAO | Bảng 4.1 |
-| 32–35 | Thân 4 package: bản M1 là stub | tài liệu chuẩn, `contract/seed-data.md` |
+| 32–35 | Thân 4 package: bản M1 là stub, thay dần bằng bản thật (PKG_AUTH ở M2, PKG_GIAO_DICH ở M3) | tài liệu chuẩn, `contract/seed-data.md` |
 | 36 | Quyền EXECUTE trên 4 package cho DT08_APP; dừng nếu package chưa biên dịch sạch | mục 3.5 |
 | 37 | 3 vai trò CSDL: R_DT08_DOC, R_DT08_GHI_DANH_MUC, R_DT08_GOI_PACKAGE | mục 3.5 |
 | 38 | Gán vai trò cho DT08_APP, DT08_READ; thu hồi quyền cấp thẳng của 06, 20, 36 | mục 3.5 |
@@ -114,8 +114,14 @@ Bút toán không sửa, xóa được, kể cả bằng DT08_OWNER. Test trên 
 Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Package, view và trigger là các ngoại lệ của quy tắc không sửa file đã chạy.
 
 - **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi hợp đồng ở mục 5.4 tài liệu chuẩn: pull request có đủ ba người duyệt, ghi `CHANGES.md`. Mọi thay đổi trong `contract/` cũng vậy. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
-- **`.pkb` thay dần**: stub ở M1; PKG_AUTH đã là bản thật (M2); PKG_TAI_KHOAN và PKG_GIAO_DICH ở M3; PKG_BAO_CAO và `tinh_lai` ở M4.
-- **Stub M1** (PKG_TAI_KHOAN, PKG_GIAO_DICH, PKG_BAO_CAO) trả dữ liệu cố định theo `contract/seed-data.md`, không đọc, không ghi bảng, chưa kiểm tra vai trò. Số tiền 999999999 báo -20001; tài khoản không có trong seed (ví dụ tk_id 0, số 0000000000) báo -20005. Giá trị trả về của từng thủ tục ghi ở đầu mỗi file `.pkb`.
+- **`.pkb` thay dần**: stub ở M1; PKG_AUTH (M2) và PKG_GIAO_DICH (M3, trừ `tinh_lai`) đã là bản thật; PKG_TAI_KHOAN ở M3; PKG_BAO_CAO và `tinh_lai` ở M4.
+- **Stub M1** (PKG_TAI_KHOAN, PKG_BAO_CAO) trả dữ liệu cố định theo `contract/seed-data.md`, không đọc, không ghi bảng, chưa kiểm tra vai trò. Số tiền 999999999 báo -20001; tài khoản không có trong seed (ví dụ tk_id 0, số 0000000000) báo -20005. Giá trị trả về của từng thủ tục ghi ở đầu mỗi file `.pkb`.
+- **PKG_GIAO_DICH bản thật** (chuyen_tien, nap_tien, rut_tien, hoan_tac, cap_quy, kiem_tra_han_muc):
+  - Gọi `PKG_AUTH.dat_phien` trước. `p_nguoi_id` phải trùng người dùng của phiên và vai trò phải đúng như ghi ở `.pks`, sai thì -20022.
+  - Thủ tục không COMMIT: backend COMMIT khi thành công, ROLLBACK khi có lỗi (BR25). Lỗi nào cũng làm mất luôn dòng YEU_CAU, nên gửi lại cùng mã được xử lý như yêu cầu mới.
+  - Gửi lại cùng mã tham chiếu, cùng nội dung thì nhận lại đúng `o_gd_id`, số dư lần đầu; khác loại, khác người hoặc khác nội dung thì -20015 (BR04). `cap_quy` không có loại YEU_CAU nên so trùng theo `GIAO_DICH.ma_tham_chieu`.
+  - chuyen_tien, rut_tien, kiem_tra_han_muc kiểm tra cả phạm vi (BR14): khách hàng chỉ dùng tài khoản nguồn của mình, giao dịch viên chỉ dùng tài khoản thuộc chi nhánh mình và chi nhánh cấp dưới; sai thì -20022. hoan_tac kiểm tra mọi tài khoản khách hàng trong giao dịch gốc.
+  - Mỗi thủ tục chỉ báo đúng các mã ghi ở dòng chú thích trong `.pks`. Số tiền 999999999 không còn là giá trị thử lỗi như stub.
 - **Backend gọi package** bằng tài khoản DT08_APP, ghi kèm schema chủ: `DT08_OWNER.PKG_GIAO_DICH.CHUYEN_TIEN(...)`, hoặc chạy `ALTER SESSION SET CURRENT_SCHEMA = DT08_OWNER` khi mở kết nối.
 - **Oracle tạo package, trigger có lỗi biên dịch mà Liquibase không báo lỗi.** Changeset 36 kiểm tra đủ 8 đối tượng VALID trước khi cấp quyền. Trigger lỗi biên dịch trên một bảng làm mọi câu ghi vào bảng đó hỏng (ORA-04098). Sau mỗi lần sửa mã nguồn và chạy `update`, kiểm tra lại:
 
@@ -127,5 +133,5 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 ## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
-2. **M3**: thân PKG_GIAO_DICH, PKG_TAI_KHOAN; các trigger còn lại (mục Trigger). Đã có 3 view (39–42) và 2 trigger sổ cái (43–44).
+2. **M3**: thân PKG_TAI_KHOAN; các trigger còn lại (mục Trigger). Đã có 3 view (39–42), 2 trigger sổ cái (43–44) và thân thật PKG_GIAO_DICH.
 3. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
