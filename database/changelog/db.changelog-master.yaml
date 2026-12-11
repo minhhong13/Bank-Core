@@ -45,3 +45,10 @@ databaseChangeLog:
   - include: { file: changes/20261211-42-grant-view.sql, relativeToChangelogFile: true }
   - include: { file: changes/20261211-43-trg-but-toan-bat-bien.yaml, relativeToChangelogFile: true }
   - include: { file: changes/20261211-44-trg-gd-can-bang.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-45-trg-kiem-toan-tai-khoan.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-46-trg-kiem-toan-nguoi-dung.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-47-trg-kiem-toan-cau-hinh-ltk.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-48-trg-kiem-toan-cau-hinh-bls.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-49-trg-nd-vai-tro.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-50-trg-cn-khong-chu-trinh.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261211-51-trg-tiet-kiem-dao-han.yaml, relativeToChangelogFile: true }

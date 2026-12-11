@@ -69,6 +69,8 @@ SELECT * FROM loai_tai_khoan;
 | 39–41 | View V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY | Bảng 3.6 |
 | 42 | SELECT trên 3 view cho R_DT08_DOC | mục 3.5 |
 | 43–44 | Trigger sổ cái TRG_BUT_TOAN_BAT_BIEN, TRG_GD_CAN_BANG | Bảng 3.6 |
+| 45–48 | Trigger kiểm toán TAI_KHOAN, NGUOI_DUNG, LOAI_TAI_KHOAN, BIEU_LAI_SUAT | Bảng 3.6, BR16 |
+| 49–51 | Trigger TRG_ND_VAI_TRO, TRG_CN_KHONG_CHU_TRINH, TRG_TIET_KIEM_DAO_HAN | Bảng 3.6, Bảng 3.4 |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
@@ -104,10 +106,27 @@ Mỗi trigger một file `.sql`, changeset trỏ tới chúng với `runOnChange
 |---|---|---|---|
 | TRG_BUT_TOAN_BAT_BIEN | BUT_TOAN | Chặn mọi câu UPDATE, DELETE (BR05), báo -20024 | 43 |
 | TRG_GD_CAN_BANG | BUT_TOAN | Compound trigger: hết mỗi câu INSERT, từng gd_id vừa chèn phải có ít nhất 2 dòng, có cả Nợ và Có, tổng Nợ bằng tổng Có (BR01), báo -20024 | 44 |
+| TRG_KIEM_TOAN_TAI_KHOAN | TAI_KHOAN | Ghi NHAT_KY_KIEM_TOAN cho mọi thay đổi, gồm số dư và trạng thái (BR16) | 45 |
+| TRG_KIEM_TOAN_NGUOI_DUNG | NGUOI_DUNG | Như trên, bỏ qua cột mat_khau_hash (BR13, BR16) | 46 |
+| TRG_KIEM_TOAN_CAU_HINH_LTK | LOAI_TAI_KHOAN | Như trên, gồm hạn mức và phí (BR16, UC18) | 47 |
+| TRG_KIEM_TOAN_CAU_HINH_BLS | BIEU_LAI_SUAT | Như trên, mỗi dòng lãi suất mới (BR16, UC18) | 48 |
+| TRG_ND_VAI_TRO | NGUOI_DUNG | Trước khi thêm hoặc đổi vai trò: người dùng của khách hàng có vai trò KHACH_HANG, người dùng của nhân viên có vai trò nhân viên (BR23), báo -20023 | 49 |
+| TRG_CN_KHONG_CHU_TRINH | CHI_NHANH | Sau câu thêm chi nhánh hoặc sửa cn_cha_id: mọi chi nhánh phải đi ngược lên được hội sở, báo -20024 | 50 |
+| TRG_TIET_KIEM_DAO_HAN | TIET_KIEM | Chặn sửa ngay_dao_han sau khi tạo (Bảng 3.4), báo -20024. Câu UPDATE giữ nguyên giá trị thì cho qua | 51 |
 
-Còn lại ở M3: TRG_KIEM_TOAN_TAI_KHOAN, TRG_KIEM_TOAN_NGUOI_DUNG, TRG_ND_VAI_TRO, TRG_CN_KHONG_CHU_TRINH, trigger chặn sửa TIET_KIEM.ngay_dao_han (Bảng 3.4) và TRG_KIEM_TOAN_CAU_HINH. Oracle chỉ cho mỗi trigger gắn một bảng, nên TRG_KIEM_TOAN_CAU_HINH của Bảng 3.6 làm thành 2 trigger: TRG_KIEM_TOAN_CAU_HINH_LTK cho LOAI_TAI_KHOAN và TRG_KIEM_TOAN_CAU_HINH_BLS cho BIEU_LAI_SUAT.
+Oracle chỉ cho mỗi trigger gắn một bảng, nên TRG_KIEM_TOAN_CAU_HINH của Bảng 3.6 làm thành 2 trigger: TRG_KIEM_TOAN_CAU_HINH_LTK và TRG_KIEM_TOAN_CAU_HINH_BLS. Tài liệu chuẩn không đặt tên cho trigger chặn sửa ngày đáo hạn, tên TRG_TIET_KIEM_DAO_HAN ghi ở `CHANGES.md`.
 
-Bút toán không sửa, xóa được, kể cả bằng DT08_OWNER. Test trên DT08DEV kết thúc bằng ROLLBACK, không dọn dữ liệu bằng DELETE.
+Nhật ký kiểm toán (NHAT_KY_KIEM_TOAN, cho UC14 của TV2, TV3):
+- Mỗi dòng bị thêm, sửa, xóa có một dòng nhật ký. `ten_bang` là tên bảng, `khoa_ban_ghi` là khóa chính (tk_id, nd_id, ltk_id, bls_id), `hanh_dong` là INSERT, UPDATE hoặc DELETE.
+- UPDATE chỉ ghi các cột đổi giá trị, ví dụ chuyển tiền: `gia_tri_cu` `{"so_du":18000000}`, `gia_tri_moi` `{"so_du":17500000}`. Câu UPDATE không đổi giá trị nào thì không có dòng. INSERT có `gia_tri_cu` NULL và `gia_tri_moi` đủ các cột; DELETE ngược lại.
+- Tên cột trong JSON viết thường như tên cột của bảng. Cột ngày giờ là chuỗi `YYYY-MM-DDTHH24:MI:SS.FF6` giữ nguyên giá trị trong bảng, cột DATE là `YYYY-MM-DD`. `thoi_gian` của dòng nhật ký theo giờ Việt Nam (BR24).
+- `nguoi_thuc_hien` là CLIENT_IDENTIFIER do PKG_AUTH.dat_phien đặt (tên đăng nhập). Chưa gọi dat_phien thì là tên tài khoản CSDL, ví dụ DT08_OWNER khi chạy script.
+- Mỗi giao dịch tiền có một dòng cho từng tài khoản đổi số dư, kể cả tài khoản nội bộ. Đăng nhập sai cũng có dòng (so_lan_sai, khoa_den) vì PKG_AUTH ghi NGUOI_DUNG. Đổi mật khẩu có dòng với phien_ban_token, không có mật khẩu băm.
+- Dòng nhật ký nằm trong cùng giao dịch: backend ROLLBACK thì dòng nhật ký cũng mất.
+
+TRG_ND_VAI_TRO báo -20023 cho cả câu INSERT NGUOI_DUNG của backend (UC05, UC17) và cho PKG_AUTH.doi_vai_tro. Dòng chú thích của doi_vai_tro trong `pkg_auth.pks` chưa ghi mã này; bổ sung khi có đợt sửa phần khai báo PKG_AUTH, không đổi riêng để khỏi biên dịch lại package.
+
+Bút toán không sửa, xóa được, kể cả bằng DT08_OWNER. Ngày đáo hạn tiết kiệm cũng không sửa được, test cần tài khoản đã đáo hạn thì thêm dòng TIET_KIEM mới thay vì sửa dòng cũ. Test trên DT08DEV kết thúc bằng ROLLBACK, không dọn dữ liệu bằng DELETE.
 
 ## Package (`database/package/`)
 
@@ -141,5 +160,5 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 ## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
-2. **M3**: các trigger còn lại (mục Trigger). Đã có 3 view (39–42), 2 trigger sổ cái (43–44), thân thật PKG_GIAO_DICH và PKG_TAI_KHOAN.
+2. **M3** đã đủ phần CSDL: 3 view (39–42), 9 trigger (43–51), thân thật PKG_GIAO_DICH và PKG_TAI_KHOAN.
 3. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.

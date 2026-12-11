@@ -1,0 +1,20 @@
+# Trigger TRG_CN_KHONG_CHU_TRINH (Bảng 3.6). Mã nguồn ở database/trigger/trg_cn_khong_chu_trinh.sql.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE TRIGGER, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-50-trg-cn-khong-chu-trinh
+      author: tv1
+      runOnChange: true
+      comment: "Trigger TRG_CN_KHONG_CHU_TRINH: cây chi nhánh không có chu trình, báo -20024."
+      changes:
+        - sqlFile:
+            path: ../../trigger/trg_cn_khong_chu_trinh.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP TRIGGER trg_cn_khong_chu_trinh
