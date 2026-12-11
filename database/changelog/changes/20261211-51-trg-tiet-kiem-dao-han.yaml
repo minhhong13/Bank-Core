@@ -1,0 +1,20 @@
+# Trigger TRG_TIET_KIEM_DAO_HAN, trigger chặn sửa ngày đáo hạn của Bảng 3.4. Mã nguồn ở database/trigger/trg_tiet_kiem_dao_han.sql.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE TRIGGER, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-51-trg-tiet-kiem-dao-han
+      author: tv1
+      runOnChange: true
+      comment: "Trigger TRG_TIET_KIEM_DAO_HAN: chặn sửa TIET_KIEM.ngay_dao_han (Bảng 3.4), báo -20024."
+      changes:
+        - sqlFile:
+            path: ../../trigger/trg_tiet_kiem_dao_han.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP TRIGGER trg_tiet_kiem_dao_han

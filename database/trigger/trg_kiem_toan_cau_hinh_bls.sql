@@ -1,0 +1,93 @@
+CREATE OR REPLACE TRIGGER trg_kiem_toan_cau_hinh_bls
+    AFTER INSERT OR UPDATE OR DELETE ON bieu_lai_suat
+    FOR EACH ROW
+DECLARE
+    -- TRG_KIEM_TOAN_CAU_HINH_BLS: phần BIEU_LAI_SUAT của TRG_KIEM_TOAN_CAU_HINH (Bảng 3.6), phần LOAI_TAI_KHOAN là
+    -- TRG_KIEM_TOAN_CAU_HINH_LTK. Ghi NHAT_KY_KIEM_TOAN cho mỗi dòng lãi suất mới (BR16, UC18) và cho cả sửa, xóa nếu có.
+    -- khoa_ban_ghi là bls_id. hieu_luc_tu ghi dạng YYYY-MM-DD.
+    -- Thêm dòng: gia_tri_moi có đủ các cột. Xóa dòng: gia_tri_cu có đủ các cột. Sửa: chỉ các cột đổi giá trị, giá trị
+    -- cũ ở gia_tri_cu, giá trị mới ở gia_tri_moi. Câu UPDATE không làm đổi giá trị nào thì không ghi.
+    -- Người thực hiện là CLIENT_IDENTIFIER (tên đăng nhập, PKG_AUTH.dat_phien đặt), trống thì là tài khoản CSDL
+    -- (Bảng A.14). thoi_gian theo giờ Việt Nam như các thời điểm package ghi (BR24).
+    -- Dòng nhật ký nằm trong cùng giao dịch với thay đổi, giao dịch bị hủy thì dòng nhật ký cũng không còn.
+    c_dang_thoi_gian  CONSTANT VARCHAR2(30) := 'YYYY-MM-DD"T"HH24:MI:SS.FF6';
+    l_hanh_dong       VARCHAR2(10);
+    l_so_cot          PLS_INTEGER := 0;
+    l_cu              JSON_OBJECT_T := JSON_OBJECT_T();
+    l_moi             JSON_OBJECT_T := JSON_OBJECT_T();
+    l_json_cu         CLOB;
+    l_json_moi        CLOB;
+
+    -- Đưa một cột kiểu chuỗi vào gia_tri_cu, gia_tri_moi theo hành động. Với UPDATE chỉ đưa khi giá trị đổi,
+    -- so sánh có tính NULL. Cột ngày giờ đổi sang chuỗi trước khi gọi.
+    PROCEDURE cot_chuoi(
+        p_ten  IN VARCHAR2,
+        p_cu   IN VARCHAR2,
+        p_moi  IN VARCHAR2
+    ) IS
+    BEGIN
+        IF l_hanh_dong = 'UPDATE' AND (p_cu = p_moi OR (p_cu IS NULL AND p_moi IS NULL)) THEN
+            RETURN;
+        END IF;
+        l_so_cot := l_so_cot + 1;
+        IF l_hanh_dong <> 'INSERT' THEN
+            IF p_cu IS NULL THEN
+                l_cu.put_null(p_ten);
+            ELSE
+                l_cu.put(p_ten, p_cu);
+            END IF;
+        END IF;
+        IF l_hanh_dong <> 'DELETE' THEN
+            IF p_moi IS NULL THEN
+                l_moi.put_null(p_ten);
+            ELSE
+                l_moi.put(p_ten, p_moi);
+            END IF;
+        END IF;
+    END cot_chuoi;
+
+    -- Như cot_chuoi cho cột số, để JSON giữ kiểu số
+    PROCEDURE cot_so(
+        p_ten  IN VARCHAR2,
+        p_cu   IN NUMBER,
+        p_moi  IN NUMBER
+    ) IS
+    BEGIN
+        IF l_hanh_dong = 'UPDATE' AND (p_cu = p_moi OR (p_cu IS NULL AND p_moi IS NULL)) THEN
+            RETURN;
+        END IF;
+        l_so_cot := l_so_cot + 1;
+        IF l_hanh_dong <> 'INSERT' THEN
+            IF p_cu IS NULL THEN
+                l_cu.put_null(p_ten);
+            ELSE
+                l_cu.put(p_ten, p_cu);
+            END IF;
+        END IF;
+        IF l_hanh_dong <> 'DELETE' THEN
+            IF p_moi IS NULL THEN
+                l_moi.put_null(p_ten);
+            ELSE
+                l_moi.put(p_ten, p_moi);
+            END IF;
+        END IF;
+    END cot_so;
+BEGIN
+    l_hanh_dong := CASE WHEN INSERTING THEN 'INSERT' WHEN UPDATING THEN 'UPDATE' ELSE 'DELETE' END;
+    cot_so('ky_han_thang', :OLD.ky_han_thang, :NEW.ky_han_thang);
+    cot_so('lai_suat_nam', :OLD.lai_suat_nam, :NEW.lai_suat_nam);
+    cot_chuoi('hieu_luc_tu', TO_CHAR(:OLD.hieu_luc_tu, 'YYYY-MM-DD'), TO_CHAR(:NEW.hieu_luc_tu, 'YYYY-MM-DD'));
+    IF l_so_cot > 0 THEN
+        IF l_hanh_dong <> 'INSERT' THEN
+            l_json_cu := l_cu.to_clob();
+        END IF;
+        IF l_hanh_dong <> 'DELETE' THEN
+            l_json_moi := l_moi.to_clob();
+        END IF;
+        INSERT INTO nhat_ky_kiem_toan (ten_bang, khoa_ban_ghi, hanh_dong, gia_tri_cu, gia_tri_moi, nguoi_thuc_hien, thoi_gian)
+        VALUES ('BIEU_LAI_SUAT', TO_CHAR(NVL(:NEW.bls_id, :OLD.bls_id)), l_hanh_dong, l_json_cu, l_json_moi,
+                SUBSTR(NVL(SYS_CONTEXT('USERENV', 'CLIENT_IDENTIFIER'), SYS_CONTEXT('USERENV', 'SESSION_USER')), 1, 60),
+                CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh' AS TIMESTAMP));
+    END IF;
+END;
+/

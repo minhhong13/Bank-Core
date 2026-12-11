@@ -2,6 +2,20 @@
 
 Ghi theo quy trình đổi chuẩn trong tài liệu chuẩn của nhóm. Mới nhất ở trên.
 
+## 2026-12-11 – Tên 3 trigger khác Bảng 3.6 (M3)
+
+**Vì sao:** Oracle cho mỗi trigger gắn một bảng, nên TRG_KIEM_TOAN_CAU_HINH (Bảng 3.6, cho LOAI_TAI_KHOAN và BIEU_LAI_SUAT) làm thành 2 trigger. Bảng 3.4 cần trigger chặn sửa TIET_KIEM.ngay_dao_han nhưng tài liệu chuẩn không đặt tên.
+
+**Ai bị ảnh hưởng:** không ai phải sửa gì. Backend và web không gọi trigger theo tên. Nhật ký kiểm toán phân biệt bằng cột ten_bang.
+
+**Áp dụng:** changeset 47, 48, 51.
+
+| Tài liệu chuẩn | Tên trong CSDL | Bảng |
+|---|---|---|
+| TRG_KIEM_TOAN_CAU_HINH | TRG_KIEM_TOAN_CAU_HINH_LTK | LOAI_TAI_KHOAN |
+| TRG_KIEM_TOAN_CAU_HINH | TRG_KIEM_TOAN_CAU_HINH_BLS | BIEU_LAI_SUAT |
+| Trigger chặn sửa ngày đáo hạn (Bảng 3.4) | TRG_TIET_KIEM_DAO_HAN | TIET_KIEM |
+
 ## 2026-12-11 – Thêm 2 thủ tục nội bộ vào phần khai báo PKG_GIAO_DICH (M3)
 
 **Vì sao:** UC07 bước 6 yêu cầu ghi tiền gửi ban đầu bằng thủ tục nội bộ dùng chung với nap_tien. Bảng 3.4 chỉ cho PKG_GIAO_DICH cập nhật so_du, nên tất toán (UC13) cũng phải ghi qua PKG_GIAO_DICH. PKG_TAI_KHOAN chỉ gọi được thủ tục của package khác khi thủ tục đó có trong phần khai báo. Mục 5.4 cho phép thêm thủ tục; 22 thủ tục của Bảng 4.1 giữ nguyên tên, kiểu và thứ tự tham số.
