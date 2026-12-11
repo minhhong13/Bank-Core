@@ -32,10 +32,10 @@ SELECT * FROM loai_tai_khoan;
 
 ## Quy tắc
 
-- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`. Riêng package và view dùng file `YYYYMMDD-NN-mo-ta.yaml` trỏ tới mã nguồn trong `database/package/`, `database/view/` (xem mục Package).
+- Mỗi changeset một thay đổi, một file `YYYYMMDD-NN-mo-ta.sql`, id `tv1:YYYYMMDD-NN-mo-ta`, luôn có `--rollback`. Riêng package, view và trigger dùng file `YYYYMMDD-NN-mo-ta.yaml` trỏ tới mã nguồn trong `database/package/`, `database/view/`, `database/trigger/` (xem mục Package).
 - Dòng `--comment:` giữ ngắn, dưới khoảng 150 ký tự: Liquibase lưu nó vào cột 255 byte, mà chữ có dấu chiếm 2–3 byte. Giải thích dài viết thành các dòng `--` bên dưới.
 - Thêm file vào **cuối** `db.changelog-master.yaml`, bảng cha trước bảng con.
-- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới. Ngoại lệ là mã nguồn package, view trong `database/package/`, `database/view/` (xem mục Package).
+- **Không sửa** file đã chạy trên FREEPDB1; muốn đổi thì viết changeset mới. Ngoại lệ là mã nguồn package, view, trigger trong `database/package/`, `database/view/`, `database/trigger/` (xem mục Package).
 - Thử trên DT08DEV trước. Chạy vào FREEPDB1 chỉ từ nhánh `main` đã gộp, và báo nhóm.
 - Dữ liệu demo nằm trong changeset riêng có `context:demo`. `update` không truyền `--contexts` thì nạp cả dữ liệu demo.
 - Đặt tên ràng buộc đúng mẫu của tài liệu chuẩn: `PK_<BẢNG>`, `FK_<BẢNG>_<BẢNG CHA>`, `CK_<BẢNG>_<CỘT>`, `UQ_<BẢNG>_<CỘT>`, `IDX_<BẢNG>_<CỘT>`. Ràng buộc hoặc chỉ mục trên nhiều cột thì ghi đủ các cột theo thứ tự trong bảng. Bảng có hai khóa ngoại tới cùng một bảng cha thì thêm tên cột khóa ngoại vào cuối.
@@ -68,6 +68,7 @@ SELECT * FROM loai_tai_khoan;
 | 38 | Gán vai trò cho DT08_APP, DT08_READ; thu hồi quyền cấp thẳng của 06, 20, 36 | mục 3.5 |
 | 39–41 | View V_SAO_KE, V_TAI_KHOAN_CONG_KHAI, V_TONG_HOP_NGAY | Bảng 3.6 |
 | 42 | SELECT trên 3 view cho R_DT08_DOC | mục 3.5 |
+| 43–44 | Trigger sổ cái TRG_BUT_TOAN_BAT_BIEN, TRG_GD_CAN_BANG | Bảng 3.6 |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
@@ -95,25 +96,36 @@ Mỗi view một file `.sql`, changeset 39–41 trỏ tới chúng với `runOnC
 | V_TAI_KHOAN_CONG_KHAI | UC11 tra cứu | Tài khoản khách hàng trong phạm vi chi nhánh của phiên (CN_ID trong CTX_NGAN_HANG và chi nhánh cấp dưới), CCCD đã che. Chưa gọi dat_phien thì không có dòng nào |
 | V_TONG_HOP_NGAY | UC16 báo cáo | Theo ngày, loại, trạng thái, chi nhánh. Giao dịch tiền mặt tính theo chi nhánh của quỹ trong bút toán (BR20) |
 
+## Trigger (`database/trigger/`)
+
+Mỗi trigger một file `.sql`, changeset trỏ tới chúng với `runOnChange: true` như package. Trigger chặn thao tác thì báo lỗi bằng mã -20023 hoặc -20024 trong `contract/error-codes.md`.
+
+| Trigger | Bảng | Việc | Changeset |
+|---|---|---|---|
+| TRG_BUT_TOAN_BAT_BIEN | BUT_TOAN | Chặn mọi câu UPDATE, DELETE (BR05), báo -20024 | 43 |
+| TRG_GD_CAN_BANG | BUT_TOAN | Compound trigger: hết mỗi câu INSERT, từng gd_id vừa chèn phải có ít nhất 2 dòng, có cả Nợ và Có, tổng Nợ bằng tổng Có (BR01), báo -20024 | 44 |
+
+Còn lại ở M3: TRG_KIEM_TOAN_TAI_KHOAN, TRG_KIEM_TOAN_NGUOI_DUNG, TRG_ND_VAI_TRO, TRG_CN_KHONG_CHU_TRINH, trigger chặn sửa TIET_KIEM.ngay_dao_han (Bảng 3.4) và TRG_KIEM_TOAN_CAU_HINH. Oracle chỉ cho mỗi trigger gắn một bảng, nên TRG_KIEM_TOAN_CAU_HINH của Bảng 3.6 làm thành 2 trigger: TRG_KIEM_TOAN_CAU_HINH_LTK cho LOAI_TAI_KHOAN và TRG_KIEM_TOAN_CAU_HINH_BLS cho BIEU_LAI_SUAT.
+
+Bút toán không sửa, xóa được, kể cả bằng DT08_OWNER. Test trên DT08DEV kết thúc bằng ROLLBACK, không dọn dữ liệu bằng DELETE.
+
 ## Package (`database/package/`)
 
-Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Package và view (mục View) là hai ngoại lệ của quy tắc không sửa file đã chạy.
+Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Package, view và trigger là các ngoại lệ của quy tắc không sửa file đã chạy.
 
-- **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi chuẩn của tài liệu chuẩn: mở issue, pull request có TV3 duyệt, ghi `CHANGES.md`. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
+- **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi hợp đồng ở mục 5.4 tài liệu chuẩn: pull request có đủ ba người duyệt, ghi `CHANGES.md`. Mọi thay đổi trong `contract/` cũng vậy. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
 - **`.pkb` thay dần**: stub ở M1; PKG_AUTH đã là bản thật (M2); PKG_TAI_KHOAN và PKG_GIAO_DICH ở M3; PKG_BAO_CAO và `tinh_lai` ở M4.
 - **Stub M1** (PKG_TAI_KHOAN, PKG_GIAO_DICH, PKG_BAO_CAO) trả dữ liệu cố định theo `contract/seed-data.md`, không đọc, không ghi bảng, chưa kiểm tra vai trò. Số tiền 999999999 báo -20001; tài khoản không có trong seed (ví dụ tk_id 0, số 0000000000) báo -20005. Giá trị trả về của từng thủ tục ghi ở đầu mỗi file `.pkb`.
 - **Backend gọi package** bằng tài khoản DT08_APP, ghi kèm schema chủ: `DT08_OWNER.PKG_GIAO_DICH.CHUYEN_TIEN(...)`, hoặc chạy `ALTER SESSION SET CURRENT_SCHEMA = DT08_OWNER` khi mở kết nối.
-- **Oracle tạo package có lỗi biên dịch mà Liquibase không báo lỗi.** Changeset 36 kiểm tra đủ 8 đối tượng VALID trước khi cấp quyền. Sau mỗi lần sửa `.pkb` và chạy `update`, kiểm tra lại:
+- **Oracle tạo package, trigger có lỗi biên dịch mà Liquibase không báo lỗi.** Changeset 36 kiểm tra đủ 8 đối tượng VALID trước khi cấp quyền. Trigger lỗi biên dịch trên một bảng làm mọi câu ghi vào bảng đó hỏng (ORA-04098). Sau mỗi lần sửa mã nguồn và chạy `update`, kiểm tra lại:
 
 ```sql
-SELECT object_name, object_type, status FROM user_objects WHERE object_name LIKE 'PKG\_%' ESCAPE '\' ORDER BY 1, 2;
+SELECT object_name, object_type, status FROM user_objects WHERE object_type IN ('PACKAGE', 'PACKAGE BODY', 'VIEW', 'TRIGGER') ORDER BY 2, 1;
 SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, sequence;
 ```
 
 ## Việc tiếp theo (theo checklist mốc của tài liệu chuẩn)
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
-2. **M3**: thân PKG_TAI_KHOAN, PKG_GIAO_DICH; 7 trigger. 3 view đã có (39–42).
+2. **M3**: thân PKG_GIAO_DICH, PKG_TAI_KHOAN; các trigger còn lại (mục Trigger). Đã có 3 view (39–42) và 2 trigger sổ cái (43–44).
 3. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
-
-Trigger viết thành file SQL có `splitStatements:false endDelimiter:/` trên dòng `--changeset`, như changeset 22.
