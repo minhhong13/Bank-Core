@@ -2,6 +2,19 @@
 
 Ghi theo quy trình đổi chuẩn trong tài liệu chuẩn của nhóm. Mới nhất ở trên.
 
+## 2026-12-11 – Thêm mã lỗi -20023, -20024 cho trigger (contract/error-codes.md)
+
+**Vì sao:** bảng mã lỗi -20001 đến -20022 chưa có mã nào cho trigger. UC17 bước 2b cần TRG_ND_VAI_TRO từ chối khi vai trò không khớp loại người dùng để backend trả INVALID_REQUEST. Các trigger giữ toàn vẹn dữ liệu (TRG_BUT_TOAN_BAT_BIEN, TRG_GD_CAN_BANG, TRG_CN_KHONG_CHU_TRINH, trigger chặn sửa ngày đáo hạn) cần một mã riêng. Mục 5.4 cho phép thêm mã lỗi; mã cũ không đổi số, không đổi tên.
+
+**Ai bị ảnh hưởng:** TV3 (lớp đổi lỗi Oracle sang lỗi API thêm 2 mã; cột code và HTTP do TV3 chốt), TV2 (câu chữ thông báo hiển thị).
+
+**Áp dụng:** -20024 dùng từ changeset 43, 44. -20023 dùng khi có TRG_ND_VAI_TRO.
+
+| Mã Oracle | code (API) | HTTP | Khi nào |
+|---|---|---|---|
+| -20023 | INVALID_REQUEST | 400 | Vai trò không khớp loại người dùng (BR23) |
+| -20024 | INTEGRITY_VIOLATION | 500 | Trigger chặn thao tác làm sai toàn vẹn dữ liệu, chỉ xảy ra khi code sai hoặc sửa tay dữ liệu |
+
 ## 2026-12-10 – Sửa lược đồ cho đúng tài liệu chuẩn (changeset 21–24)
 
 **Vì sao:** changelog 01–20 lệch tài liệu chuẩn ở tên ràng buộc, kiểu khóa đại diện và tên cột khóa ngoại. Theo quyết định của nhóm, CSDL sửa theo tài liệu chuẩn; báo cáo v7 sửa Phụ lục A cho khớp.

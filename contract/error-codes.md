@@ -30,6 +30,8 @@ Mã mới chỉ được thêm vào cuối; mã cũ không đổi số, không �
 | -20020 | EOD_NOT_ALLOWED | 409 | Ngày chưa kết thúc, ngày trước chưa chốt, hoặc phiên khác đang giữ khóa chốt sổ (BR22) | Chưa thể chốt sổ ngày này |
 | -20021 | INTEREST_PENDING | 409 | Chưa chốt lãi đến ngày trước đáo hạn nên chưa tất toán được (BR11) | Chưa ghi đủ lãi, chưa tất toán được |
 | -20022 | PERMISSION_DENIED | 403 | Vai trò trong ngữ cảnh phiên không được gọi thủ tục này (BR27) | Bạn không có quyền thực hiện thao tác này |
+| -20023 | INVALID_REQUEST | 400 | Vai trò không khớp loại người dùng: người dùng gắn khách hàng phải có vai trò KHACH_HANG, người dùng gắn nhân viên phải có vai trò nhân viên (BR23). Trigger TRG_ND_VAI_TRO báo (UC17 bước 2b) | Vai trò không phù hợp với loại người dùng |
+| -20024 | INTEGRITY_VIOLATION | 500 | Trigger chặn thao tác làm sai toàn vẹn dữ liệu: sửa, xóa bút toán (BR05); giao dịch không cân Nợ – Có (BR01); cây chi nhánh có chu trình; sửa ngày đáo hạn tiết kiệm (Bảng 3.4). Chỉ xảy ra khi code sai hoặc có người sửa tay dữ liệu | Lỗi hệ thống, vui lòng báo quản trị viên |
 | ORA-00060 | DEADLOCK_RETRY | 409 | Oracle phát hiện deadlock. Backend thử lại với cùng mã tham chiếu, quá số lần thì báo lỗi (BR08) | Hệ thống bận, vui lòng thử lại |
 | (backend) | AUTH_FAILED | 401 | Sai tên đăng nhập hoặc mật khẩu, hoặc token sai, hết hạn, sai phien_ban_token (BR26) | Sai tên đăng nhập hoặc mật khẩu |
 | (backend) | ACCOUNT_LOCKED | 423 | Đăng nhập đang bị tạm khóa do sai nhiều lần (BR12) | Tài khoản đăng nhập đang bị tạm khóa |
