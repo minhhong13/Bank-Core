@@ -1,0 +1,17 @@
+# View V_TONG_HOP_NGAY (Bảng 3.6). Mã nguồn ở database/view/v_tong_hop_ngay.sql.
+# runOnChange: sửa file view thì lần update sau Liquibase chạy lại CREATE OR REPLACE VIEW, không phải viết changeset mới.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-41-v-tong-hop-ngay
+      author: tv1
+      runOnChange: true
+      comment: "View V_TONG_HOP_NGAY: tổng hợp giao dịch theo ngày, loại, chi nhánh (UC16, BR20)."
+      changes:
+        - sqlFile:
+            path: ../../view/v_tong_hop_ngay.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            stripComments: false
+      rollback:
+        - sql:
+            sql: DROP VIEW v_tong_hop_ngay
