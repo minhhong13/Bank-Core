@@ -44,7 +44,12 @@ Hạch toán kế toán.
 
 Lưu vết và kiểm toán giao dịch.
 
-## Chạy Web với Oracle
+## Web đã triển khai
+
+- Truy cập [Bank Core Nhóm 5](https://bankcore-nhom5.pages.dev).
+- Web gọi Backend ở chế độ API. Backend kết nối Oracle Database.
+
+## Chạy Web với Oracle trên máy
 
 Yêu cầu PowerShell 7, JDK 25, Maven, Node.js 22.12+ và Oracle đã chạy migrations. Dùng cơ sở dữ liệu phát triển được cấp quyền. Các thao tác trên Web API có thể ghi dữ liệu Oracle.
 
@@ -81,9 +86,9 @@ Mở hai cửa sổ PowerShell 7 từ thư mục gốc.
 
 Mở http://127.0.0.1:5174. Backend mặc định dùng cổng 8083. Nếu đổi cổng Backend, truyền cùng giá trị cho `-Port` và `-BackendPort` tương ứng. Script tạo khóa JWT tạm thời khi chưa cấu hình khóa, nên phiên đăng nhập sẽ hết hiệu lực khi khởi động lại.
 
-Xem [hướng dẫn kết nối Oracle](docs/ORACLE_WEB_LOCAL.md) để kiểm tra kết nối và giới hạn chức năng.
+Xem [hướng dẫn Backend và Oracle](backend/README.md) để kiểm tra kết nối và giới hạn chức năng.
 
-## Chạy Web mô phỏng
+## Chạy Web mô phỏng trên máy
 
 ~~~powershell
 cd web
@@ -113,7 +118,7 @@ Kiểm thử cần Oracle hoặc dịch vụ đăng nhập được cấu hình 
 ## Tài liệu vận hành
 
 - [Oracle và Liquibase](database/README.md)
-- [Web và Oracle local](docs/ORACLE_WEB_LOCAL.md)
+- [Backend và Oracle](backend/README.md)
 - [Keycloak local](infra/keycloak/README.md)
 - [Phạm vi đọc theo chi nhánh](backend/branch-scope/README.md)
 - [OpenAPI dự thảo](contract/openapi.yaml)
