@@ -1,0 +1,20 @@
+# Trigger TRG_GD_CAN_BANG (Bảng 3.6). Mã nguồn ở database/trigger/trg_gd_can_bang.sql.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE TRIGGER, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-44-trg-gd-can-bang
+      author: tv1
+      runOnChange: true
+      comment: "Trigger TRG_GD_CAN_BANG: mỗi giao dịch có cả Nợ và Có, tổng Nợ bằng tổng Có (BR01), báo -20024."
+      changes:
+        - sqlFile:
+            path: ../../trigger/trg_gd_can_bang.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP TRIGGER trg_gd_can_bang

@@ -1,0 +1,17 @@
+# View V_SAO_KE (Bảng 3.6). Mã nguồn ở database/view/v_sao_ke.sql.
+# runOnChange: sửa file view thì lần update sau Liquibase chạy lại CREATE OR REPLACE VIEW, không phải viết changeset mới.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-39-v-sao-ke
+      author: tv1
+      runOnChange: true
+      comment: "View V_SAO_KE: sao kê ghép BUT_TOAN và GIAO_DICH (UC04)."
+      changes:
+        - sqlFile:
+            path: ../../view/v_sao_ke.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            stripComments: false
+      rollback:
+        - sql:
+            sql: DROP VIEW v_sao_ke

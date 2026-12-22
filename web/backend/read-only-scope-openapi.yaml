@@ -1,0 +1,144 @@
+openapi: 3.1.0
+info:
+  title: Bank-Core read-only scope API
+  version: 0.1.0-draft
+  description: Source-aligned supplemental contract. Access requires a verified OIDC token and a server-side scope signed by the configured approval authority. An absent, invalid or expired approval fails closed.
+servers:
+  - url: /api/v1
+security:
+  - oidcBearer: []
+paths:
+  /read-only/identity:
+    get:
+      operationId: readOnlyIdentity
+      description: Returns the verified caller subject and recognized roles. Does not grant data access. Requires the roles-claim configuration.
+      responses:
+        '200':
+          description: Verified identity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, roles]
+                properties:
+                  subject: { type: string }
+                  roles:
+                    type: array
+                    items: { type: string, enum: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI_HE_THONG, QUAN_TRI_VIEN] }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /read-only/session:
+    get:
+      operationId: readOnlySession
+      description: Requires auditor role and an explicit server-approved issuer/subject grant.
+      responses:
+        '200':
+          description: Authorized report scope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, role, branchIds, reports]
+                properties:
+                  subject: { type: string }
+                  role: { type: string, const: KIEM_TOAN_VIEN }
+                  branchIds:
+                    type: array
+                    minItems: 1
+                    maxItems: 10000
+                    items: { type: integer, minimum: 1, maximum: 9999999999 }
+                  reports:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReportId' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /read-only/reports/{report}:
+    get:
+      operationId: readScopedReport
+      description: Branch filters only narrow the signed server grant. Null branch rows are excluded. Dates must be supplied together and span at most 366 days inclusive. Account statements require accountId. Report-specific filters are validated.
+      parameters:
+        - { in: path, name: report, required: true, schema: { $ref: '#/components/schemas/ReportId' } }
+        - { in: query, name: branchId, schema: { type: string, pattern: '^[0-9]{1,10}$', maxLength: 10 } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: status, schema: { type: string, enum: [THANH_CONG, DA_HOAN_TAC, HOAT_DONG, KHOA, PHONG_TOA, DONG] } }
+        - { in: query, name: type, schema: { type: string, enum: [NAP_TIEN, RUT_TIEN, CHUYEN_TIEN, TAT_TOAN, TINH_LAI, HOAN_TAC, CAP_QUY] } }
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: accountId, schema: { type: string, pattern: '^[1-9][0-9]{0,9}$' }, description: Required only for account-statement. }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200':
+          description: Successfully queried scoped data; an empty result has zero rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId, page, pageSize, totalCount, rows, source, status, queriedAt, durationMs]
+                properties:
+                  reportId: { $ref: '#/components/schemas/ReportId' }
+                  page: { type: integer, minimum: 1 }
+                  pageSize: { type: integer, minimum: 1, maximum: 100 }
+                  totalCount: { type: integer, minimum: 0 }
+                  rows:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReportRow' }
+                  source: { type: string, const: ORACLE_REAL }
+                  status: { type: string, const: QUERY_SUCCEEDED }
+                  queriedAt: { type: string, format: date-time }
+                  durationMs: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    oidcBearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Error:
+      description: Sanitized error; missing scope is 403, unavailable source is 503.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+  schemas:
+    ReportId:
+      type: string
+      enum: [customers, customers-by-branch, transactions, transactions-by-type, transactions-by-status, transactions-by-day, account-statement, end-of-day-balances, transactions-by-branch]
+    ReportRow:
+      type: object
+      required: [id]
+      description: Columns depend on the report. Type and status aggregates have no cnId; their input is filtered by the signed scope. Oracle monetary NUMBER values are decimal strings.
+      properties:
+        id: { type: string }
+        ngayHachToan: { type: [string, 'null'], format: date }
+        loaiGd: { type: [string, 'null'] }
+        trangThai: { type: [string, 'null'] }
+        cnId: { type: string, pattern: '^[1-9][0-9]{0,9}$' }
+        soGiaoDich: { type: integer, minimum: 0 }
+        tongSoTien: { type: [string, 'null'], description: Decimal Oracle NUMBER preserved as a string. }
+        khId: { type: [string, 'null'] }
+        hoTen: { type: [string, 'null'] }
+        ngayTao: { type: [string, 'null'] }
+        soKhachHang: { type: integer, minimum: 0 }
+        tkId: { type: string }
+        soTaiKhoan: { type: string }
+        gdId: { type: string }
+        gdGocId: { type: [string, 'null'] }
+        dong: { type: integer, minimum: 0 }
+        maThamChieu: { type: [string, 'null'] }
+        thoiGian: { type: [string, 'null'] }
+        loaiButToan: { type: [string, 'null'] }
+        moTa: { type: [string, 'null'] }
+        soTien: { type: [string, 'null'] }
+        soDuSau: { type: [string, 'null'] }
+        soDuCuoi: { type: [string, 'null'] }
+        ngay: { type: string }
+        tienTe: { type: string }
+        trangThaiHienTai: { type: string }

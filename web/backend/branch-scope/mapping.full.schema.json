@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bank-Core approved full branch snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "issuer", "approvalReference", "approvedBy", "validFrom", "expiresAt", "contextDecision", "scopeMode", "approvedBranchIds", "approvedReports", "subjects"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "issuer": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "approvalReference": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "approvedBy": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "validFrom": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "contextDecision": { "const": "EXPLICIT_BRANCH_SCOPE_FOR_V_TONG_HOP_NGAY" },
+    "branchAggregationDecision": { "const": "SUM_ALL_VIEW_GROUPS_INCLUDING_REVERSALS" },
+    "scopeMode": { "const": "ALL_APPROVED_BRANCHES" },
+    "approvedBranchIds": {
+      "type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1, "maximum": 9999999999 }
+    },
+    "approvedReports": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "enum": ["transactions-by-day", "transactions-by-branch"] }
+    },
+    "subjects": {
+      "type": "array", "minItems": 1, "maxItems": 10000,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["sub", "employeeId", "role"],
+        "properties": {
+          "sub": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "role": { "const": "KIEM_TOAN_VIEN" }
+        }
+      }
+    }
+  },
+  "allOf": [{
+    "if": { "properties": { "approvedReports": { "contains": { "const": "transactions-by-branch" } } }, "required": ["approvedReports"] },
+    "then": { "required": ["branchAggregationDecision"] }
+  }]
+}

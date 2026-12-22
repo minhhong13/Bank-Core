@@ -1,0 +1,20 @@
+# Trigger TRG_KIEM_TOAN_CAU_HINH_BLS, phần BIEU_LAI_SUAT của TRG_KIEM_TOAN_CAU_HINH (Bảng 3.6). Mã nguồn ở database/trigger/trg_kiem_toan_cau_hinh_bls.sql.
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE TRIGGER, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-48-trg-kiem-toan-cau-hinh-bls
+      author: tv1
+      runOnChange: true
+      comment: "Trigger TRG_KIEM_TOAN_CAU_HINH_BLS: nhật ký kiểm toán BIEU_LAI_SUAT (BR16)."
+      changes:
+        - sqlFile:
+            path: ../../trigger/trg_kiem_toan_cau_hinh_bls.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP TRIGGER trg_kiem_toan_cau_hinh_bls

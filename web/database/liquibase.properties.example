@@ -1,0 +1,6 @@
+# Chép thành liquibase.properties (đã có trong .gitignore) rồi điền mật khẩu.
+# Mặc định trỏ vào DT08DEV (bản thử nghiệm). Chỉ đổi sang FREEPDB1 khi changeset đã chạy ổn và đã gộp vào main.
+changeLogFile=changelog/db.changelog-master.yaml
+url=jdbc:oracle:thin:@//100.x.y.z:1521/DT08DEV
+username=DT08_OWNER
+password=

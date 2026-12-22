@@ -1,0 +1,52 @@
+# Máy chủ Oracle dùng chung của nhóm DT08 – TV1 quản lý.
+# Chạy:   docker compose up -d
+# Xem log: docker logs -f dt08-oracle   (chờ dòng "DATABASE IS READY TO USE!")
+#
+# Hai PDB trong cùng một CSDL:
+#   FREEPDB1 – bản dùng chung (INT) cho TV2, TV3. Chỉ cập nhật bằng Liquibase từ nhánh main.
+#   DT08DEV  – chỗ TV1 thử nghiệm, có thể làm hỏng thoải mái.
+# Tách PDB (không chỉ tách schema) vì CONTEXT CTX_NGAN_HANG có tên duy nhất trong một PDB.
+
+services:
+  oracle:
+    # Sau lần pull đầu tiên, thay "slim" bằng tag cụ thể (xem bằng: docker image inspect)
+    # để cả nhóm dùng đúng một phiên bản Oracle.
+    image: gvenzl/oracle-free:slim
+    container_name: dt08-oracle
+    restart: unless-stopped
+
+    # Chỉ mở cổng trên địa chỉ Tailscale của laptop (DB_BIND_IP trong .env).
+    # Lưu ý: cổng Docker publish ra sẽ đi vòng qua ufw, nên đừng để 0.0.0.0 rồi tin vào ufw.
+    ports:
+      - "${DB_BIND_IP}:1521:1521"
+      - "127.0.0.1:1521:1521"
+
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD}   # mật khẩu SYS, SYSTEM – chỉ TV1 biết
+      ORACLE_DATABASE: DT08DEV                  # tạo thêm PDB thử nghiệm cho TV1
+      TZ: Asia/Ho_Chi_Minh
+      # Các biến dưới đây chỉ dùng cho script init/01_users.sh lúc tạo CSDL lần đầu
+      DT08_INT_OWNER_PASSWORD: ${DT08_INT_OWNER_PASSWORD}
+      DT08_INT_APP_PASSWORD: ${DT08_INT_APP_PASSWORD}
+      DT08_INT_READ_PASSWORD: ${DT08_INT_READ_PASSWORD}
+      DT08_BACKUP_PASSWORD: ${DT08_BACKUP_PASSWORD}
+      DT08_DEV_OWNER_PASSWORD: ${DT08_DEV_OWNER_PASSWORD}
+      DT08_DEV_APP_PASSWORD: ${DT08_DEV_APP_PASSWORD}
+
+    volumes:
+      - oracle-data:/opt/oracle/oradata               # dữ liệu, không mất khi xóa container
+      - ./init:/container-entrypoint-initdb.d:ro      # chạy một lần khi CSDL mới tạo
+      - ./backups:/opt/oracle/backup                  # nơi expdp ghi file sao lưu
+
+    # Oracle Free tự giới hạn 2 GB RAM; để dư cho tiến trình nền. Laptop 6 GB còn ~3 GB cho Ubuntu.
+    mem_limit: 3g
+
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 10m   # lần đầu tạo CSDL trên SSD SATA mất vài phút
+
+volumes:
+  oracle-data:

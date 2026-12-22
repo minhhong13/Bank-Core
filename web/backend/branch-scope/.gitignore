@@ -1,0 +1,4 @@
+local/
+*.sig
+*.bundle.json
+*.audit.jsonl
