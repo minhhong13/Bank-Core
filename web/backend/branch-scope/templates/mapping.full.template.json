@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "issuer": "",
+  "approvalReference": "",
+  "approvedBy": "",
+  "validFrom": "",
+  "expiresAt": "",
+  "contextDecision": "",
+  "scopeMode": "ALL_APPROVED_BRANCHES",
+  "approvedBranchIds": [],
+  "approvedReports": [],
+  "subjects": []
+}

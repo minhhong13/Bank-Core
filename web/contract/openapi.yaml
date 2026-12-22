@@ -1,0 +1,1455 @@
+# DỰ THẢO ONLY — reconciled with current Spring source, Web adapters and package references.
+# Source presence is not production approval or proof of Oracle availability. TV1/TV3 review is still required.
+openapi: 3.1.0
+info:
+  title: Bank-Core API
+  version: 0.1.0-draft
+  description: >-
+    DỰ THẢO. Đối chiếu triển khai tại backend/src/main/java và web/src/services/api.
+    Oracle read APIs and package execution are disabled by default, all
+    write APIs fail closed by default, and DT08_READ is denied package execution and writes regardless
+    of enable flags. This document does not imply Oracle runtime availability.
+  x-status: DRAFT
+servers:
+  - url: /api/v1
+    description: Versioned API root used by the current Web adapter and Backend routes.
+security:
+  - bearerAuth: []
+tags:
+  - { name: Authentication }
+  - { name: Customers }
+  - { name: Accounts }
+  - { name: Transactions }
+  - { name: Audit }
+  - { name: Reports }
+  - { name: Administration }
+  - { name: End of day }
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: signIn
+      summary: Authenticate and issue a bearer token
+      security: []
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-oracle-support: PKG_AUTH.ghi_nhan_dang_nhap records attempts; its spec has no password-authentication procedure.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      operationId: currentUser
+      summary: Get the authenticated user's current profile and token version
+      x-status: IMPLEMENTED_LOCALLY_CONTRACT_DRAFT
+      responses:
+        '200':
+          description: Authenticated user's basic profile; no credential fields are returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSession' }
+        '401': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /auth/change-password:
+    post:
+      tags: [Authentication]
+      operationId: changePassword
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      x-oracle-support: PKG_AUTH.doi_mat_khau(p_nd_id,p_hash_moi,o_phien_ban_token); backend hashes the new password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: End the local client session
+      description: Backend validates the bearer actor and returns 204. Current implementation does not revoke the JWT or invalidate token version.
+      x-source-status: IMPLEMENTED_LOCALLY
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      responses:
+        '204': { description: Logout accepted; no response body }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /customers:
+    get:
+      tags: [Customers]
+      operationId: searchCustomers
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_TAI_KHOAN.tim_khach_hang(p_tu_khoa,p_nguoi_id) returns SYS_REFCURSOR; max 50 customers; one row per customer/account pair; national ID masked.
+      parameters:
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/CustomerSize' }
+      responses:
+        '200': { $ref: '#/components/responses/CustomerPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Customers]
+      operationId: createCustomer
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No customer create procedure; direct writes are not assumed and require TV1 approval.
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerWrite' }
+      responses:
+        '201': { $ref: '#/components/responses/CustomerSave' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /customers/{customerId}:
+    parameters: [{ $ref: '#/components/parameters/CustomerId' }]
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No get-by-id procedure; keyword cursor masks national ID. SELECT/view scope and fields need TV1 confirmation.
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Customers]
+      operationId: updateCustomer
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No customer update procedure; do not issue direct UPDATE until TV1 approves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/Customer' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts:
+    get:
+      tags: [Accounts]
+      operationId: listAccounts
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No list procedure; read source and branch scope need TV1 confirmation.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/AccountSize' }
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: status, schema: { $ref: '#/components/schemas/AccountStatus' } }
+        - { in: query, name: type, schema: { $ref: '#/components/schemas/AccountType' } }
+      responses:
+        '200': { $ref: '#/components/responses/AccountPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Accounts]
+      operationId: openAccount
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_TAI_KHOAN.mo_tai_khoan(p_kh_id,p_ltk_id,p_ky_han,p_tien_gui,p_ma_tham_chieu,p_nguoi_id,o_tk_id,o_so_tai_khoan).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenAccountRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Account' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/lookup:
+    get:
+      tags: [Accounts]
+      operationId: lookupPaymentAccount
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No lookup procedure; proposed scoped view/query requires TV1 review.
+      parameters:
+        - in: query
+          name: number
+          required: true
+          schema: { type: string, pattern: '^[0-9]{6,14}$' }
+      responses:
+        '200': { $ref: '#/components/responses/Account' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    get:
+      tags: [Accounts]
+      operationId: getAccount
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-required-roles: [GIAO_DICH_VIEN]
+      description: Returns account detail including current balance; production read repository remains fail-closed until approved scoped source and context grants are available.
+      responses:
+        '200': { $ref: '#/components/responses/Account' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/statement:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    get:
+      tags: [Accounts]
+      operationId: getAccountStatement
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-required-roles: [GIAO_DICH_VIEN]
+      description: Paginated statement rows. This is the current account transaction-history API.
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { $ref: '#/components/responses/StatementPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/freeze:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      tags: [Accounts]
+      operationId: freezeAccount
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_TAI_KHOAN.phong_toa(p_tk_id,p_ly_do,p_nguoi_id).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Account' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/unfreeze:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      tags: [Accounts]
+      operationId: unfreezeAccount
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_TAI_KHOAN.mo_phong_toa(p_tk_id,p_ly_do,p_nguoi_id).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Account' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/close:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      tags: [Accounts]
+      operationId: closeAccount
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_TAI_KHOAN.dong_tai_khoan(p_tk_id,p_tk_nhan,p_ma_tham_chieu,p_nguoi_id,o_gd_id); payout mapping needs confirmation.
+      parameters: [{ $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseAccountRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Account' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/deposit:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      tags: [Transactions]
+      operationId: depositCash
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_GIAO_DICH.nap_tien(p_tk_id,p_so_tien,p_mo_ta,p_ma_tham_chieu,p_nguoi_id,o_gd_id,o_so_du_moi).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/withdraw:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      tags: [Transactions]
+      operationId: withdrawCash
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_GIAO_DICH.rut_tien(p_tk_id,p_so_tien,p_mo_ta,p_ma_tham_chieu,p_nguoi_id,o_gd_id,o_so_du_moi).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /transfers:
+    post:
+      tags: [Transactions]
+      operationId: transferFunds
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_GIAO_DICH.chuyen_tien(p_tk_nguon,p_tk_dich,p_so_tien,p_mo_ta,p_ma_tham_chieu,p_nguoi_id,o_gd_id,o_so_du_nguon); Oracle takes account numbers while Web sends IDs.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /transactions:
+    get:
+      tags: [Transactions]
+      operationId: listTransactions
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: No list procedure; source view/table and scope need TV1 confirmation.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/TransactionSize' }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: type, schema: { $ref: '#/components/schemas/TransactionTypeFilter' } }
+        - { in: query, name: status, schema: { $ref: '#/components/schemas/TransactionStatusFilter' } }
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/TransactionPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /transactions/{transactionId}:
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    get:
+      tags: [Transactions]
+      operationId: getTransaction
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-required-roles: [GIAO_DICH_VIEN]
+      responses:
+        '200': { $ref: '#/components/responses/Transaction' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /transactions/{transactionId}/reverse:
+    parameters: [{ $ref: '#/components/parameters/TransactionId' }]
+    post:
+      tags: [Transactions]
+      operationId: reverseTransaction
+      x-required-roles: [GIAO_DICH_VIEN]
+      x-oracle-support: PKG_GIAO_DICH.hoan_tac(p_gd_id,p_ly_do,p_ma_tham_chieu,p_nguoi_id,o_gd_moi_id).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /audit-logs:
+    get:
+      tags: [Audit]
+      operationId: searchAuditLogs
+      x-required-roles: [KIEM_TOAN_VIEN, QUAN_TRI]
+      x-source-status: BLOCKED_UNAPPROVED_SCOPE
+      x-oracle-support: No read procedure; source, JSON projection, filters and PII masking need TV1 confirmation.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/AuditSize' }
+        - { in: query, name: tableName, schema: { type: string, maxLength: 30 } }
+        - { in: query, name: action, schema: { type: string, enum: [ALL, INSERT, UPDATE, DELETE] } }
+        - { in: query, name: actor, schema: { type: string, maxLength: 60 } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+      responses:
+        '200': { $ref: '#/components/responses/AuditPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /dashboard/summary:
+    get:
+      tags: [Reports]
+      operationId: getDashboardSummary
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      x-source-status: TELLER_CONTEXT_REQUIRED_OTHER_ROLES_BLOCKED_UNAPPROVED_SCOPE
+      x-oracle-support: No matching package; aggregate SQL/view and scope need TV1 confirmation.
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummary' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /reports/overview:
+    get:
+      tags: [Reports]
+      operationId: getReportOverview
+      x-required-roles: [KIEM_TOAN_VIEN, QUAN_TRI]
+      x-source-status: BLOCKED_UNAPPROVED_SCOPE
+      x-validation: Both from and to must be supplied together; the date range cannot be reversed.
+      x-oracle-support: No matching package; aggregate queries/views need TV1 confirmation.
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: branchId, schema: { type: string } }
+      responses:
+        '200':
+          description: Overview metrics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportOverview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /reports/daily-summary:
+    get:
+      tags: [Reports]
+      operationId: getDailySummary
+      x-required-roles: [KIEM_TOAN_VIEN, QUAN_TRI]
+      x-source-status: BLOCKED_UNAPPROVED_SCOPE
+      x-validation: Both from and to must be supplied together; the date range cannot be reversed.
+      x-oracle-support: No matching package; daily SQL/view and filter rules need TV1 confirmation.
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: branchId, schema: { type: string } }
+        - { in: query, name: type, schema: { $ref: '#/components/schemas/TransactionType' } }
+      responses:
+        '200':
+          description: Daily aggregate rows
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DailyReportRow' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /reports/reconciliation:
+    get:
+      tags: [Reports]
+      operationId: reconcileLedger
+      x-required-roles: [KIEM_TOAN_VIEN]
+      x-source-status: BLOCKED_UNAPPROVED_SCOPE
+      x-oracle-support: PKG_BAO_CAO.doi_soat(p_cn_id,o_ket_qua) returns SYS_REFCURSOR; tong_so_du_he_thong returns NUMBER. Branch-scoped result is unavailable because returned summary totals are system-wide.
+      parameters:
+        - { in: query, name: branchId, schema: { type: string }, description: Specific branches are rejected with 501 because summary totals are global. System reconciliation also returns 503 until scope is approved. }
+      responses:
+        '200':
+          description: Reconciliation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReconciliationResult' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '501': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /reports/{reportId}:
+    get:
+      tags: [Reports]
+      operationId: queryReport
+      x-required-roles: [KIEM_TOAN_VIEN, QUAN_TRI]
+      x-source-status: BLOCKED_UNAPPROVED_SCOPE
+      x-oracle-support: No twelve report procedures; SQL/views and columns need TV1 review and must not be inferred from Mock rows.
+      parameters:
+        - { in: path, name: reportId, required: true, schema: { $ref: '#/components/schemas/ReportId' } }
+        - { $ref: '#/components/parameters/ReportPage' }
+        - { $ref: '#/components/parameters/ReportPageSize' }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: branchId, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: type, schema: { type: string } }
+        - { in: query, name: currency, schema: { type: string } }
+        - { in: query, name: accountId, schema: { type: string } }
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/ReportPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /account-types:
+    get:
+      tags: [Administration]
+      operationId: listAccountTypes
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      x-oracle-support: No package read function; catalog projection needs TV1 confirmation.
+      responses:
+        '200':
+          description: Account type configuration
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AccountTypeConfig' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /branches:
+    get:
+      tags: [Administration]
+      operationId: listBranches
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      responses:
+        '200':
+          description: Branch catalog
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /account-types/{accountTypeId}/limits:
+    parameters:
+      - { in: path, name: accountTypeId, required: true, schema: { type: string } }
+    put:
+      tags: [Administration]
+      operationId: updateAccountTypeLimits
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: No package write function; direct table write is not assumed despite grants.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountTypeConfigWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/AccountType' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /interest-rates:
+    get:
+      tags: [Administration]
+      operationId: listInterestRates
+      x-required-roles: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI]
+      x-oracle-support: No package read function; catalog projection needs TV1 confirmation.
+      responses:
+        '200':
+          description: Interest rates
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InterestRate' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Administration]
+      operationId: createInterestRate
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: No package write function; direct table write requires TV1 approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InterestRateWrite' }
+      responses:
+        '201': { $ref: '#/components/responses/InterestRate' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /users:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: No list procedure; SELECT projection and redaction need TV1 confirmation.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/UserSize' }
+      responses:
+        '200': { $ref: '#/components/responses/EmployeePage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Administration]
+      operationId: createEmployee
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: No employee/user create procedure; direct INSERT is not assumed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeWrite' }
+      responses:
+        '201':
+          description: Created employee; temporary credential only if approved and shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateEmployeeResponse' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /users/{userId}/role:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    put:
+      tags: [Administration]
+      operationId: setUserRole
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: PKG_AUTH.doi_vai_tro(p_nd_id,p_vt_id).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetRoleRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Employee' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /users/{userId}/status:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    put:
+      tags: [Administration]
+      operationId: setUserStatus
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: PKG_AUTH.dat_trang_thai(p_nd_id,p_trang_thai).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetStatusRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Employee' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /admin/eod/runs:
+    get:
+      tags: [End of day]
+      operationId: listEodRuns
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: No list procedure; history source/status mapping needs TV1 confirmation.
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200': { $ref: '#/components/responses/EodPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /admin/eod/run:
+    post:
+      tags: [End of day]
+      operationId: runEndOfDay
+      x-required-roles: [QUAN_TRI]
+      x-oracle-support: PKG_BAO_CAO.chot_so_cuoi_ngay(p_ngay,p_nguoi_id,o_so_tk,o_so_loi); it commits internally and must not be wrapped in an ordinary transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RunEodRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EodRun' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '400': { $ref: '#/components/responses/Error' }
+        '501': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /admin/fund-branch:
+    post:
+      tags: [Administration]
+      operationId: fundBranch
+      x-source-status: IMPLEMENTED_LOCALLY_ORACLE_BLOCKED
+      x-required-roles: [QUAN_TRI]
+      x-idempotency: Idempotency-Key UUID required; bounded ORA-00060 retry may occur in OracleSessionExecutor with this same key; no client retry.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FundBranchRequest' }
+      responses:
+        '201':
+          description: Branch funding operation result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FundBranchResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+  /auth/capabilities:
+    get:
+      tags: [Authentication]
+      operationId: authCapabilities
+      summary: Return the current session's Oracle operation capability
+      responses:
+        '200':
+          description: Operation capabilities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  oracleWrites: { type: boolean }
+                required: [oracleWrites]
+        '401': { $ref: '#/components/responses/Error' }
+  /accounts/{accountId}/transfer-fee:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    get:
+      tags: [Accounts]
+      operationId: accountTransferFee
+      summary: Read the transfer fee for an account
+      x-required-roles: [GIAO_DICH_VIEN]
+      responses:
+        '200':
+          description: Transfer fee
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fee: { type: integer, format: int64, minimum: 0 }
+                required: [fee]
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /read-only/identity:
+    get:
+      tags: [Reports]
+      operationId: readOnlyIdentity
+      summary: Return verified OIDC identity without granting data access
+      security: [{ readOnlyBearer: [] }]
+      responses:
+        '200':
+          description: Verified subject and roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject: { type: string }
+                  roles: { type: array, items: { type: string } }
+                required: [subject, roles]
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /read-only/session:
+    get:
+      tags: [Reports]
+      operationId: readOnlySession
+      summary: Return the caller's approved report scope
+      security: [{ readOnlyBearer: [] }]
+      responses:
+        '200':
+          description: Approved scope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject: { type: string }
+                  role: { type: string }
+                  branchIds: { type: array, items: { type: integer, format: int64 } }
+                  reports: { type: array, items: { type: string } }
+                required: [subject, role, branchIds, reports]
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /read-only/reports/{report}:
+    get:
+      tags: [Reports]
+      operationId: readOnlyReport
+      summary: Query a report within the caller's approved branch scope
+      security: [{ readOnlyBearer: [] }]
+      parameters:
+        - { in: path, name: report, required: true, schema: { type: string } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: branchId, schema: { type: string, maxLength: 10 } }
+        - { in: query, name: status, schema: { type: string, enum: [THANH_CONG, DA_HOAN_TAC, HOAT_DONG, KHOA, PHONG_TOA, DONG] } }
+        - { in: query, name: type, schema: { type: string, enum: [NAP_TIEN, RUT_TIEN, CHUYEN_TIEN, TAT_TOAN, TINH_LAI, HOAN_TAC, CAP_QUY] } }
+        - { in: query, name: query, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: accountId, schema: { type: string, pattern: '^[1-9][0-9]{0,9}$' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200':
+          description: Scoped Oracle report page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reportId: { type: string }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+                  totalCount: { type: integer, format: int64 }
+                  rows: { type: array, items: { type: object, additionalProperties: true } }
+                  source: { type: string, enum: [ORACLE_REAL] }
+                  status: { type: string, enum: [QUERY_SUCCEEDED] }
+                  queriedAt: { type: string, format: date-time }
+                  durationMs: { type: integer, format: int64 }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    readOnlyBearer: { type: http, scheme: bearer, bearerFormat: JWT, description: Verified OIDC access token for read-only reports }
+  parameters:
+    Page: { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    CustomerSize: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    AccountSize: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    TransactionSize: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+    AuditSize: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+    UserSize: { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+    ReportPage: { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+    ReportPageSize: { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+    IdempotencyKey: { in: header, name: Idempotency-Key, required: true, description: Same UUID identifies an idempotent business request. Selected operations retry only ORA-00060, up to three attempts, with this same key; HTTP clients do not retry automatically., schema: { type: string, format: uuid } }
+    OptionalIdempotencyKey: { in: header, name: Idempotency-Key, required: false, description: For account close, an optional header must match body referenceCode. If omitted, the body UUID is used., schema: { type: string, format: uuid } }
+    CustomerId: { in: path, name: customerId, required: true, schema: { type: string, pattern: '^[0-9]{1,10}$' } }
+    AccountId: { in: path, name: accountId, required: true, schema: { type: string, pattern: '^[0-9]{1,10}$' } }
+    TransactionId: { in: path, name: transactionId, required: true, schema: { type: string, pattern: '^[0-9]{1,18}$' } }
+    UserId: { in: path, name: userId, required: true, schema: { type: string, pattern: '^[0-9]{1,10}$' } }
+  responses:
+    Error:
+      description: API error; Oracle, SQL, stack and connection details are never returned
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Session:
+      description: Authenticated or updated session
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SessionResponse' }
+    Customer:
+      description: Customer with masked national identifier
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Customer' }
+    Account:
+      description: Account
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Account' }
+    CustomerSave:
+      description: Saved customer; a one-time app login credential is returned only when app-login creation was requested.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CustomerSaveResponse' }
+    StatementPage:
+      description: Page of account statement entries
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StatementPage' }
+    Transaction:
+      description: Transaction
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Transaction' }
+    InterestRate:
+      description: Interest rate
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/InterestRate' }
+    AccountType:
+      description: Account type configuration
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AccountTypeConfig' }
+    BranchList:
+      description: Branch catalog
+      content:
+        application/json:
+          schema: { type: array, items: { $ref: '#/components/schemas/Branch' } }
+    CustomerPage:
+      description: Customer page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CustomerPage' }
+    AccountPage:
+      description: Account page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AccountPage' }
+    TransactionPage:
+      description: Transaction page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TransactionPage' }
+    AuditPage:
+      description: Audit page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AuditPage' }
+    ReportPage:
+      description: Report page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ReportPage' }
+    Employee:
+      description: Employee without password hash
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Employee' }
+    EmployeePage:
+      description: Employee page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EmployeePage' }
+    EodPage:
+      description: End of day page
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EodPage' }
+    EodRun:
+      description: End of day result
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EodRun' }
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    Page:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items: { type: array, items: {} }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        total: { type: integer, minimum: 0 }
+    CustomerPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CustomerSearchResult' } }
+    AccountPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Account' } }
+    TransactionPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+    AuditPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+    ReportPage:
+      type: object
+      required: [reportId, page, pageSize, totalCount, rows]
+      properties:
+        reportId: { $ref: '#/components/schemas/ReportId' }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1 }
+        totalCount: { type: integer, minimum: 0 }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReportRow' } }
+    StatementPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/StatementEntry' } }
+    EmployeePage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Employee' } }
+    EodPage:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/EodRun' } }
+    Role: { type: string, enum: [KHACH_HANG, GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI] }
+    UserStatus: { type: string, enum: [HOAT_DONG, KHOA] }
+    AccountType: { type: string, enum: [THANH_TOAN, TIET_KIEM] }
+    AccountStatus: { type: string, enum: [HOAT_DONG, PHONG_TOA, DONG] }
+    TransactionType: { type: string, enum: [NAP_TIEN, RUT_TIEN, CHUYEN_TIEN, TAT_TOAN, TINH_LAI, HOAN_TAC, CAP_QUY] }
+    TransactionStatus: { type: string, enum: [THANH_CONG, DA_HOAN_TAC] }
+    TransactionTypeFilter: { type: string, enum: [ALL, NAP_TIEN, RUT_TIEN, CHUYEN_TIEN, TAT_TOAN, TINH_LAI, HOAN_TAC, CAP_QUY] }
+    TransactionStatusFilter: { type: string, enum: [ALL, THANH_CONG, DA_HOAN_TAC] }
+    ReportId: { type: string, enum: [customers, customers-by-branch, accounts, balances-by-status-currency, accounts-by-type, transactions, transactions-by-type, transactions-by-status, transactions-by-day, account-statement, end-of-day-balances, transactions-by-branch] }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 50 }
+        password: { type: string, format: password, minLength: 1, maxLength: 128, writeOnly: true }
+    SessionResponse:
+      type: object
+      required: [userId, username, displayName, role, branchId, branchName, sessionVersion, accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string, readOnly: true }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, minimum: 1 }
+        userId: { type: string }
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        branchId: { type: string }
+        branchName: { type: string }
+        sessionVersion: { type: integer }
+    UserSession:
+      type: object
+      required: [userId, username, displayName, role, branchId, branchName, sessionVersion]
+      properties:
+        userId: { type: string }
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        branchId: { type: string }
+        branchName: { type: string }
+        sessionVersion: { type: integer }
+    ChangePasswordRequest:
+      type: object
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: { type: string, format: password, minLength: 1, maxLength: 128, writeOnly: true }
+        newPassword: { type: string, format: password, minLength: 8, maxLength: 128, writeOnly: true }
+    CustomerWrite:
+      type: object
+      required: [fullName, nationalId, birthDate, phone, address]
+      properties:
+        fullName: { type: string, minLength: 1, maxLength: 100 }
+        nationalId: { type: string, pattern: '^\d{12}$', writeOnly: true }
+        birthDate: { type: string, format: date }
+        phone: { type: string, pattern: '^\d{10,15}$' }
+        email: { type: [string, 'null'], format: email, maxLength: 100 }
+        address: { type: string, minLength: 1, maxLength: 200 }
+        status: { type: string, enum: [HOAT_DONG, KHOA] }
+        createAppLogin: { type: boolean }
+        loginName: { type: string, minLength: 4, maxLength: 50 }
+      description: Branch is derived from the authenticated actor's trusted Oracle context.
+    CustomerSaveResponse:
+      type: object
+      required: [customer]
+      properties:
+        customer: { $ref: '#/components/schemas/Customer' }
+        temporaryLogin: { oneOf: [{ $ref: '#/components/schemas/TemporaryLogin' }, { type: 'null' }] }
+    TemporaryLogin:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string, format: password, writeOnly: true }
+    Customer:
+      type: object
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        nationalIdMasked: { type: string }
+        birthDate: { type: string, format: date }
+        phone: { type: string }
+        email: { type: string, format: email }
+        address: { type: string }
+        branchId: { type: string }
+        branch: { type: string }
+        status: { type: string, enum: [HOAT_DONG, KHOA] }
+        createdAt: { type: string, format: date-time }
+        accounts: { type: array, items: { $ref: '#/components/schemas/CustomerAccountSummary' } }
+    CustomerAccountSummary:
+      type: object
+      properties:
+        id: { type: string }
+        number: { type: string }
+        type: { $ref: '#/components/schemas/AccountType' }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+    CustomerSearchResult:
+      allOf:
+        - { $ref: '#/components/schemas/Customer' }
+        - type: object
+          properties:
+            accounts: { type: array, items: { $ref: '#/components/schemas/CustomerAccountSummary' } }
+    Account:
+      type: object
+      properties:
+        id: { type: string, description: Opaque API id mapped by Backend to Oracle NUMBER key }
+        number: { type: string }
+        customerId: { type: string }
+        type: { $ref: '#/components/schemas/AccountType' }
+        customerName: { type: [string, 'null'] }
+        balance: { type: string, pattern: '^\d+$', description: Decimal integer text to preserve Oracle NUMBER precision in JavaScript clients }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+        openedAt: { type: string, format: date-time }
+        currency: { type: string }
+        branchId: { type: string }
+        minimumBalance: { type: integer }
+        principal: { type: integer }
+        termMonths: { type: integer, enum: [1, 3, 6, 12] }
+        annualRate: { type: number }
+        maturityDate: { type: string, format: date }
+        closedAt: { type: string, format: date-time }
+        freezeReason: { type: string }
+    OpenAccountRequest:
+      type: object
+      required: [customerId, type, initialDeposit]
+      properties:
+        customerId: { type: string }
+        type: { $ref: '#/components/schemas/AccountType' }
+        initialDeposit: { type: integer, minimum: 0 }
+        termMonths: { type: [integer, 'null'], enum: [1, 3, 6, 12, null] }
+      description: Backend derives actor and branch; Idempotency-Key supplies package reference.
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties: { reason: { type: string, minLength: 1 } }
+    CloseAccountRequest:
+      type: object
+      required: [payout, referenceCode]
+      properties:
+        payout: { type: string, enum: [CASH, TRANSFER] }
+        targetAccountId: { type: [string, 'null'] }
+        referenceCode: { type: string, format: uuid }
+    TransactionCommand:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: integer, minimum: 1, description: Integer VND }
+        description: { type: string, maxLength: 200 }
+      description: Path identifies account; header supplies reference. Current Web sends redundant fields to reconcile after approval.
+    TransferRequest:
+      type: object
+      required: [sourceAccountId, targetAccountId, amount]
+      properties:
+        sourceAccountId: { type: string }
+        targetAccountId: { type: string }
+        amount: { type: integer, minimum: 1, description: Integer VND }
+        description: { type: string, maxLength: 200 }
+      description: Backend resolves IDs to account numbers expected by PL/SQL and derives user/branch from verified session.
+    Transaction:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        sourceAccountId: { type: [string, 'null'] }
+        targetAccountId: { type: [string, 'null'] }
+        amount: { type: integer, minimum: 0 }
+        fee: { type: integer, minimum: 0 }
+        description: { type: string }
+        status: { $ref: '#/components/schemas/TransactionStatus' }
+        createdAt: { type: string, format: date-time }
+        postedDate: { type: string, format: date }
+        referenceCode: { type: string }
+        branchId: { type: string }
+        reversalOf: { type: [string, 'null'] }
+        postings: { type: array, items: { $ref: '#/components/schemas/LedgerPosting' } }
+        actorId: { type: string }
+    LedgerPosting:
+      type: object
+      properties:
+        accountId: { type: string }
+        side: { type: string, enum: [NO, CO] }
+        amount: { type: integer, minimum: 0 }
+    StatementEntry:
+      type: object
+      properties:
+        id: { type: string }
+        accountId: { type: string }
+        transactionId: { type: string }
+        lineNumber: { type: integer }
+        postedDate: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        status: { $ref: '#/components/schemas/TransactionStatus' }
+        referenceCode: { type: string }
+        reversalOf: { type: [string, 'null'] }
+        side: { type: string, enum: [NO, CO] }
+        amount: { type: integer }
+        balanceAfter: { type: integer }
+        description: { type: string }
+    AuditLog:
+      type: object
+      properties:
+        id: { type: string }
+        tableName: { type: string }
+        recordKey: { type: string }
+        action: { type: string, enum: [INSERT, UPDATE, DELETE] }
+        actorId: { type: string }
+        actorName: { type: string }
+        occurredAt: { type: string, format: date-time }
+        oldValue: { type: [object, 'null'], additionalProperties: true }
+        newValue: { type: [object, 'null'], additionalProperties: true }
+    DashboardSummary:
+      type: object
+      properties:
+        customerCount: { type: integer }
+        accountCount: { type: integer }
+        transactionCount: { type: integer }
+        transactionVolume: { type: integer }
+        deposits: { type: integer }
+        withdrawals: { type: integer }
+        transfers: { type: integer }
+        chart: { type: array, items: { type: object, additionalProperties: true } }
+    ReportOverview:
+      type: object
+      properties:
+        customerCount: { type: integer }
+        accountCount: { type: integer }
+        totalBalance: { type: integer }
+        transactionCount: { type: integer }
+        transactionsByDay: { type: array, items: { type: object, additionalProperties: true } }
+        transactionsByType: { type: array, items: { type: object, additionalProperties: true } }
+        transactionsByBranch: { type: array, items: { type: object, additionalProperties: true } }
+    ReportRow:
+      type: object
+      required: [id]
+      properties: { id: { type: string } }
+      additionalProperties: { type: [string, integer, number, 'null'] }
+    DailyReportRow:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        branchId: { type: string }
+        branchName: { type: string }
+        count: { type: integer }
+        totalAmount: { type: integer }
+        category: { type: string, enum: [GIAO_DICH, DA_HOAN_TAC, GIAO_DICH_HOAN_TAC] }
+    ReconciliationResult:
+      type: object
+      properties:
+        scope: { type: string }
+        checkedAt: { type: string, format: date-time }
+        status: { type: string, enum: [CAN, CHENH_LECH] }
+        totalSystemBalance: { type: integer }
+        debitTotal: { type: integer }
+        creditTotal: { type: integer }
+        transactionCount: { type: integer }
+        issues: { type: array, items: { type: object, additionalProperties: true } }
+    AccountTypeConfig:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string, enum: [THANH_TOAN, TIET_KIEM, NOI_BO] }
+        name: { type: string }
+        minimumBalance: { type: integer }
+        transactionLimit: { type: [integer, 'null'] }
+        dailyLimit: { type: [integer, 'null'] }
+        transferFee: { type: integer }
+    Branch:
+      type: object
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        parentId: { type: [string, 'null'] }
+        status: { type: string }
+    AccountTypeConfigWrite:
+      type: object
+      required: [transactionLimit, dailyLimit, transferFee]
+      properties:
+        minimumBalance: { type: integer, minimum: 0, readOnly: true, description: 'DRAFT: returned for display; this operation cannot change it with the currently granted Oracle columns.' }
+        transactionLimit: { type: [integer, 'null'], minimum: 1 }
+        dailyLimit: { type: [integer, 'null'], minimum: 1 }
+        transferFee: { type: integer, minimum: 0 }
+    InterestRate:
+      type: object
+      properties:
+        id: { type: string }
+        termMonths: { type: integer, enum: [1, 3, 6, 12] }
+        annualRate: { type: number, minimum: 0 }
+        effectiveFrom: { type: string, format: date }
+    InterestRateWrite:
+      type: object
+      required: [termMonths, annualRate, effectiveFrom]
+      properties:
+        termMonths: { type: integer, minimum: 1, maximum: 12 }
+        annualRate: { type: number, minimum: 0 }
+        effectiveFrom: { type: string, format: date }
+    Employee:
+      type: object
+      properties:
+        userId: { type: string }
+        employeeCode: { type: string }
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        branchId: { type: string }
+        branchName: { type: string }
+        status: { $ref: '#/components/schemas/UserStatus' }
+    EmployeeWrite:
+      type: object
+      required: [employeeCode, displayName, username, role, branchId]
+      properties:
+        employeeCode: { type: string, minLength: 1, maxLength: 10 }
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        username: { type: string, minLength: 3, maxLength: 50 }
+        role: { type: string, enum: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI] }
+        branchId: { type: string, pattern: '^[0-9]{1,10}$' }
+    CreateEmployeeResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/Employee' }
+        temporaryPassword: { type: string, format: password, readOnly: true }
+    SetRoleRequest:
+      type: object
+      required: [role]
+      properties: { role: { type: string, enum: [GIAO_DICH_VIEN, KIEM_TOAN_VIEN, QUAN_TRI] } }
+    SetStatusRequest:
+      type: object
+      required: [status]
+      properties: { status: { $ref: '#/components/schemas/UserStatus' } }
+    RunEodRequest:
+      type: object
+      required: [date]
+      properties: { date: { type: string, format: date } }
+    EodRun:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        status: { type: string, enum: [DANG_CHAY, HOAN_TAT, CO_LOI] }
+        phase: { type: string, enum: [TINH_LAI, CHOT_SO_DU] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        accountsProcessed: { type: integer }
+        errors: { type: array, items: { type: string } }
+        actorName: { type: string }
+    FundBranchRequest:
+      type: object
+      required: [branchId, amount]
+      properties:
+        branchId: { type: string, pattern: '^[0-9]{1,10}$' }
+        amount: { type: integer, minimum: 1 }
+    FundBranchResult:
+      type: object
+      required: [transactionId, branchId, amount, referenceCode]
+      properties:
+        transactionId: { type: string }
+        branchId: { type: string }
+        amount: { type: integer }
+        referenceCode: { type: string, format: uuid }

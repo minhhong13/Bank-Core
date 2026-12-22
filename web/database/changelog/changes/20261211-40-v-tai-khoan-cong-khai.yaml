@@ -1,0 +1,17 @@
+# View V_TAI_KHOAN_CONG_KHAI (Bảng 3.6). Mã nguồn ở database/view/v_tai_khoan_cong_khai.sql.
+# runOnChange: sửa file view thì lần update sau Liquibase chạy lại CREATE OR REPLACE VIEW, không phải viết changeset mới.
+databaseChangeLog:
+  - changeSet:
+      id: 20261211-40-v-tai-khoan-cong-khai
+      author: tv1
+      runOnChange: true
+      comment: "View V_TAI_KHOAN_CONG_KHAI: tài khoản trong phạm vi chi nhánh của phiên, CCCD đã che (UC11, BR14)."
+      changes:
+        - sqlFile:
+            path: ../../view/v_tai_khoan_cong_khai.sql
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            stripComments: false
+      rollback:
+        - sql:
+            sql: DROP VIEW v_tai_khoan_cong_khai

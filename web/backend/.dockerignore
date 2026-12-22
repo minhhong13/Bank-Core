@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+target/
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+**/secrets/
+credentials/
+**/credentials/

@@ -1,0 +1,21 @@
+# Phần khai báo PKG_BAO_CAO theo Bảng 4.1. Mã nguồn ở database/package/pkg_bao_cao.pks.
+# Chữ ký đã chốt ở M1: chỉ sửa file .pks theo quy trình đổi chuẩn của tài liệu chuẩn (TV3 duyệt).
+# runOnChange: sửa file mã nguồn thì lần update sau Liquibase chạy lại CREATE OR REPLACE, không phải viết changeset mới.
+# splitStatements: false gửi cả file thành một câu lệnh, nên dấu chấm phẩy và phép chia trong PL/SQL không bị cắt.
+databaseChangeLog:
+  - changeSet:
+      id: 20261210-31-pkg-bao-cao-khai-bao
+      author: tv1
+      runOnChange: true
+      comment: "Phần khai báo PKG_BAO_CAO theo Bảng 4.1 (M1)."
+      changes:
+        - sqlFile:
+            path: ../../package/pkg_bao_cao.pks
+            relativeToChangelogFile: true
+            encoding: UTF-8
+            splitStatements: false
+            stripComments: false
+            endDelimiter: /
+      rollback:
+        - sql:
+            sql: DROP PACKAGE pkg_bao_cao
