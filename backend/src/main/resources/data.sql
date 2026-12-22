@@ -1,0 +1,13 @@
+MERGE INTO VAI_TRO (VT_ID, MA_VAI_TRO) KEY (VT_ID) VALUES
+(1, 'KHACH_HANG'),
+(2, 'GIAO_DICH_VIEN'),
+(3, 'KIEM_TOAN_VIEN'),
+(4, 'QUAN_TRI');
+
+MERGE INTO CHI_NHANH (CN_ID, MA_CHI_NHANH, TEN_CHI_NHANH, TRANG_THAI) KEY (CN_ID) VALUES
+(1, 'DEMO01', 'Chi nhanh kiem thu DT08', 'HOAT_DONG');
+
+MERGE INTO LOAI_TAI_KHOAN (LTK_ID, MA_LOAI, TEN_LOAI) KEY (LTK_ID) VALUES
+(1, 'THANH_TOAN', 'Tai khoan thanh toan'),
+(2, 'TIET_KIEM', 'Tai khoan tiet kiem'),
+(3, 'NOI_BO', 'Tai khoan noi bo');

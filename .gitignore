@@ -1,4 +1,70 @@
-﻿.env
+﻿# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+**/build/
+
+# Android / Gradle
+.gradle/
+**/.gradle/
+local.properties
+*.iml
+
+# Java / Spring Boot / Maven
+target/
+**/target/
+*.class
+*.log
+
+# Local database
+*.mv.db
+*.trace.db
+*.lock.db
+backend/data/
+
+# Backup folders
+backups_flutter/
+backups_h2/
+backup_auth_api_20261214_235634/
+backup_auth_before_api/
+
+# Large installation files
+*.iso
+*.zip
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+**/secrets/
+**/*secret*
+**/*credentials*
+
+# Local Oracle configuration
+backend/src/main/resources/application.yaml
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local backup files
+**/backup_*/
+**/backups_*/
+**/*.bak
+**/*.backup
+**/*.backup_*
+**/*.backup-*
+**/*.before_*
+
+# Local configuration backups
+backend/src/main/resources/application*.yaml.backup*
+backend/src/main/resources/application*.yaml.before*
+# Existing team repository exclusions
+.env
 liquibase.properties
 database/server/backups/
 *.dmp
