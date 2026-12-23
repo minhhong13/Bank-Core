@@ -2,6 +2,10 @@
 
 Frontend React, TypeScript và Vite. Yêu cầu Node.js 22.12+.
 
+## Website triển khai
+
+[Bank Core Nhóm 5](https://bankcore-nhom5.pages.dev)
+
 ## Chạy local
 
 ~~~powershell
