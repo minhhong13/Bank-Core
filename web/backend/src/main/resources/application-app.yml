@@ -1,8 +1,0 @@
-spring:
-  config:
-    import: file:.env.app[.properties]
-
-# This profile requires a separate DT08_APP credential. Flags still control writes.
-bank:
-  read-api:
-    mode: oracle
