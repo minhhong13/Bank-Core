@@ -1,0 +1,37 @@
+{
+  "name": "bank-core-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test:api": "node --test scripts/apiBankService.test.mjs",
+    "test:reports": "node --test scripts/reportPresentation.test.mjs",
+    "test:oracle:health": "node scripts/oracle-health-smoke.mjs",
+    "test:e2e": "node scripts/run-e2e.mjs mock",
+    "test:e2e:api": "node scripts/run-e2e.mjs api",
+    "test:e2e:readonly": "node scripts/run-e2e.mjs readonly"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "lucide-react": "1.89.0",
+    "oidc-client-ts": "3.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "recharts": "3.11.3",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}
