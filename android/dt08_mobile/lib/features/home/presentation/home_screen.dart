@@ -5,6 +5,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../auth/domain/entities/auth_user.dart';
 import '../../transfer/presentation/transfer_screen.dart';
 import '../../transactions/presentation/transaction_history_screen.dart';
+import '../../transactions/data/datasources/transaction_remote_data_source.dart';
+import '../../transactions/data/models/bank_transaction.dart';
 import '../../receive/presentation/receive_screen.dart';
 import '../../account/presentation/account_screen.dart';
 import '../../account/data/datasources/account_remote_data_source.dart';
@@ -30,11 +32,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late final AccountRemoteDataSource _accountDataSource;
   late Future<List<BankAccount>> _accountsFuture;
+  late final TransactionRemoteDataSource _transactionDataSource;
+  late Future<List<BankTransaction>> _transactionsFuture;
 
   @override
   void initState() {
     super.initState();
     _accountDataSource = AccountRemoteDataSource();
+    _transactionDataSource = TransactionRemoteDataSource();
+    _loadRecentTransactions();
     _loadAccounts();
     _promoTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!_promoController.hasClients) return;
@@ -50,7 +56,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _retryLoadAccounts() {
-    setState(_loadAccounts);
+    setState(() {
+                    _loadAccounts();
+                    _loadRecentTransactions();
+                  });
   }
 
   String get _customerName =>
@@ -96,7 +105,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
                 .then((_) {
                   if (mounted) {
-                    setState(_loadAccounts);
+                    setState(() {
+                    _loadAccounts();
+                    _loadRecentTransactions();
+                  });
                   }
                 });
           } else if (title == 'Nhận tiền') {
@@ -114,7 +126,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
                 .then((_) {
                   if (mounted) {
-                    setState(_loadAccounts);
+                    setState(() {
+                    _loadAccounts();
+                    _loadRecentTransactions();
+                  });
                   }
                 });
           } else if (title == 'Lịch sử') {
@@ -157,6 +172,194 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+
+  void _loadRecentTransactions() {
+    _transactionsFuture = _transactionDataSource.getMyTransactions();
+  }
+
+  String _formatTransactionDate(DateTime? date) {
+    if (date == null) return 'Chua co thoi gian';
+    final d = date.toLocal();
+    final day = d.day.toString().padLeft(2, '0');
+    final month = d.month.toString().padLeft(2, '0');
+    final hour = d.hour.toString().padLeft(2, '0');
+    final minute = d.minute.toString().padLeft(2, '0');
+    return '$day/$month/${d.year} • $hour:$minute';
+  }
+
+  Widget _buildRecentTransactions() {
+    return FutureBuilder<List<BankTransaction>>(
+      future: _transactionsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(28),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.cloud_off_outlined,
+                    size: 38, color: AppTheme.textSecondary),
+                const SizedBox(height: 10),
+                const Text('Khong tai duoc giao dich'),
+                TextButton.icon(
+                  onPressed: () {
+                    setState(_loadRecentTransactions);
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Thu lai'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final transactions = List<BankTransaction>.from(snapshot.data ?? []);
+        transactions.sort((a, b) {
+          final aDate = a.transactionAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final bDate = b.transactionAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          return bDate.compareTo(aDate);
+        });
+
+        if (transactions.isEmpty) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                horizontal: 15, vertical: 28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Column(
+              children: [
+                Icon(Icons.receipt_long_outlined,
+                    size: 42, color: AppTheme.textSecondary),
+                SizedBox(height: 12),
+                Text(
+                  'Chua co giao dich',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Lich su giao dich se hien thi tai day.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            children: transactions.take(5).map((transaction) {
+              final income = transaction.isIncome;
+              final amount = transaction.amount.round();
+              final title = transaction.description.trim().isNotEmpty
+                  ? transaction.description
+                  : (income ? 'Nhan tien' : 'Chuyen tien');
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: (income ? Colors.green : Colors.orange)
+                            .withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        income ? Icons.south_west : Icons.north_east,
+                        color: income ? Colors.green : Colors.orange,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            _formatTransactionDate(
+                                transaction.transactionAt),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${income ? '+' : '-'}${_formatMoney(amount)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: income ? Colors.green : Colors.red,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          transaction.status,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
   @override
   void dispose() {
     _promoTimer?.cancel();
@@ -578,43 +781,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 8),
 
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.receipt_long_outlined,
-                        size: 42,
-                        color: AppTheme.textSecondary.withValues(alpha: 0.55),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Chưa có giao dịch',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      const Text(
-                        'Lịch sử giao dịch sẽ hiển thị tại đây.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              _buildRecentTransactions(),
 
               const SizedBox(height: 20),
 
