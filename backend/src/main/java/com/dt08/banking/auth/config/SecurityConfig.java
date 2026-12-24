@@ -70,7 +70,9 @@ public class SecurityConfig {
 
                     auth.requestMatchers(
                             "/api/customers/**",
-                            "/api/accounts/**"
+                            "/api/accounts/**",
+                            "/api/transfers/**",
+                            "/api/transactions/**"
                     ).hasRole("KHACH_HANG");
 
                     auth.anyRequest().denyAll();
