@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -21,6 +22,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final PageController _promoController = PageController();
+  Timer? _promoTimer;
+  int _promoIndex = 0;
   bool _hideBalance = false;
   int _selectedIndex = 0;
 
@@ -32,6 +36,13 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _accountDataSource = AccountRemoteDataSource();
     _loadAccounts();
+    _promoTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!_promoController.hasClients) return;
+      final nextPage = (_promoIndex + 1) % 3;
+      _promoController.animateToPage(nextPage,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut);
+    });
   }
 
   void _loadAccounts() {
@@ -41,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _retryLoadAccounts() {
     setState(_loadAccounts);
   }
+
   String get _customerName =>
       widget.user.fullName.trim().isNotEmpty
           ? widget.user.fullName
@@ -49,12 +61,13 @@ class _HomeScreenState extends State<HomeScreen> {
   String get _customerId =>
       widget.user.customerId.trim().isNotEmpty
           ? widget.user.customerId
-          : '—';
+          : 'Chưa cập nhật';
+
   String _formatMoney(int amount) {
     return '${amount.toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (match) => ',',
-    )} ₫';
+    )} đ';
   }
 
   void _showMessage(String message) {
@@ -66,83 +79,148 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-
-Widget _buildQuickAction(
-  IconData icon,
-  String title,
-  Color color,
-) {
-  return Expanded(
-    child: InkWell(
-      onTap: () {
-        if (title == 'Chuyển tiền') {
-          Navigator.of(context)
-    .push(
-      MaterialPageRoute(
-        builder: (context) => TransferScreen(user: widget.user),
+  Widget _buildQuickAction(
+    IconData icon,
+    String title,
+    Color color,
+  ) {
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          if (title == 'Chuyển tiền') {
+            Navigator.of(context)
+                .push(
+                  MaterialPageRoute(
+                    builder: (context) => TransferScreen(user: widget.user),
+                  ),
+                )
+                .then((_) {
+                  if (mounted) {
+                    setState(_loadAccounts);
+                  }
+                });
+          } else if (title == 'Nhận tiền') {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => ReceiveScreen(user: widget.user),
+              ),
+            );
+          } else if (title == 'Tài khoản') {
+            Navigator.of(context)
+                .push(
+                  MaterialPageRoute(
+                    builder: (context) => AccountScreen(user: widget.user),
+                  ),
+                )
+                .then((_) {
+                  if (mounted) {
+                    setState(_loadAccounts);
+                  }
+                });
+          } else if (title == 'Lịch sử') {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => const TransactionHistoryScreen(),
+              ),
+            );
+          } else {
+            _showMessage(
+              '$title sẽ được phát triển ở bước tiếp theo.',
+            );
+          }
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, color: color, size: 28),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
-    )
-    .then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
-        } else if (title == 'Nhận tiền') {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => ReceiveScreen(user: widget.user),
-            ),
-          );
-        } else if (title == 'T\u00e0i kho\u1ea3n') {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => AccountScreen(user: widget.user),
-            ),
-          ).then((_) {
-            if (mounted) {
-              setState(() {});
-            }
-          });
-        } else if (title == 'Lịch sử') {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => const TransactionHistoryScreen(),
-            ),
-          );
-        } else {
-          _showMessage(
-            '$title sẽ được phát triển ở bước tiếp theo.',
-          );
-        }
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Column(
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+    );
+  }
 
+  @override
+  void dispose() {
+    _promoTimer?.cancel();
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildPromoBanner({
+    required IconData icon,
+    required String title,
+    required String description,
+    required String footer,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const NotificationScreen(),
+          ),
+        ),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF123B70), Color(0xFF2F80ED)],
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: Colors.white, size: 34),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(title, style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    )),
+                    const SizedBox(height: 5),
+                    Text(description, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    const SizedBox(height: 5),
+                    Text(footer, maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                color: Colors.white, size: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -153,7 +231,6 @@ Widget _buildQuickAction(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
               Row(
                 children: [
                   Container(
@@ -210,7 +287,6 @@ Widget _buildQuickAction(
 
               const SizedBox(height: 26),
 
-              // Balance card - dữ liệu từ API
               FutureBuilder<List<BankAccount>>(
                 future: _accountsFuture,
                 builder: (context, snapshot) {
@@ -388,32 +464,59 @@ Widget _buildQuickAction(
 
               const SizedBox(height: 28),
 
-                            InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationScreen())),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF123B70), Color(0xFF2F80ED)]),
-                    borderRadius: BorderRadius.circular(18),
+              Column(
+                children: [
+                  SizedBox(
+                    height: 132,
+                    child: PageView(
+                      controller: _promoController,
+                      onPageChanged: (index) {
+                        setState(() => _promoIndex = index);
+                      },
+                      children: [
+                        _buildPromoBanner(
+                          icon: Icons.campaign_rounded,
+                          title: 'Ưu đãi DT08',
+                          description: 'Khám phá thông tin và chương trình trải nghiệm mô phỏng.',
+                          footer: 'Dữ liệu minh họa',
+                        ),
+                        _buildPromoBanner(
+                          icon: Icons.account_balance_wallet_rounded,
+                          title: 'Quản lý tài khoản',
+                          description: 'Theo dõi số dư và thông tin tài khoản ngay trên ứng dụng.',
+                          footer: 'Trải nghiệm ngân hàng số DT08',
+                        ),
+                        _buildPromoBanner(
+                          icon: Icons.swap_horiz_rounded,
+                          title: 'Chuyển tiền mô phỏng',
+                          description: 'Trải nghiệm quy trình chuyển tiền trong môi trường demo.',
+                          footer: 'Giao dịch sử dụng dữ liệu thử nghiệm',
+                        ),
+                      ],
+                    ),
                   ),
-                  child: const Row(children: [
-                    Icon(Icons.campaign_rounded, color: Colors.white, size: 34),
-                    SizedBox(width: 14),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Ưu đãi DT08', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                      SizedBox(height: 5),
-                      Text('Khám phá thông tin và chương trình mô phỏng.', style: TextStyle(color: Colors.white, fontSize: 12)),
-                      SizedBox(height: 5),
-                      Text('Dữ liệu minh họa', style: TextStyle(color: Colors.white70, fontSize: 10)),
-                    ])),
-                    Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 24),
-              // Quick actions
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(3, (index) {
+                      final selected = _promoIndex == index;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: selected ? 20 : 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? const Color(0xFF123B70)
+                              : const Color(0xFFB8C7D9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),              const SizedBox(height: 24),
+
               const Text(
                 'Giao dịch nhanh',
                 style: TextStyle(
@@ -450,7 +553,6 @@ Widget _buildQuickAction(
 
               const SizedBox(height: 30),
 
-              // Transactions
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -465,7 +567,8 @@ Widget _buildQuickAction(
                   TextButton(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => const TransactionHistoryScreen(),
+                        builder: (context) =>
+                            const TransactionHistoryScreen(),
                       ),
                     ),
                     child: const Text('Xem tất cả'),
@@ -529,7 +632,6 @@ Widget _buildQuickAction(
         ),
       ),
 
-      // Bottom navigation
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
@@ -548,6 +650,7 @@ Widget _buildQuickAction(
                   if (mounted) {
                     setState(() {
                       _selectedIndex = 0;
+                      _loadAccounts();
                     });
                   }
                 });
@@ -581,7 +684,8 @@ Widget _buildQuickAction(
                   }
                 });
           }
-        },        type: BottomNavigationBarType.fixed,
+        },
+        type: BottomNavigationBarType.fixed,
         selectedItemColor: AppTheme.primary,
         unselectedItemColor: AppTheme.textSecondary,
         selectedFontSize: 11,

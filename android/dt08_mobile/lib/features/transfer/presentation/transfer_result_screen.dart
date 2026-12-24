@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -9,6 +8,8 @@ class TransferResultScreen extends StatelessWidget {
   final String bankName;
   final int amount;
   final String description;
+  final String transactionCode;
+  final num remainingBalance;
 
   const TransferResultScreen({
     super.key,
@@ -17,26 +18,16 @@ class TransferResultScreen extends StatelessWidget {
     required this.bankName,
     required this.amount,
     required this.description,
+    required this.transactionCode,
+    required this.remainingBalance,
   });
 
-  String get _transactionId {
-    return 'DT08${DateTime.now().millisecondsSinceEpoch}';
-  }
-
-  String get _transactionTime {
-    final now = DateTime.now();
-
-    String twoDigits(int value) => value.toString().padLeft(2, '0');
-
-    return '${twoDigits(now.day)}/${twoDigits(now.month)}/${now.year} '
-        '${twoDigits(now.hour)}:${twoDigits(now.minute)}';
-  }
-
-  String _formatMoney(int value) {
-    return '${value.toString().replaceAllMapped(
+  String _formatMoney(num value) {
+    final formatted = value.toStringAsFixed(0).replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => ',',
-    )} ₫';
+      (match) => '.',
+    );
+    return '$formatted đ';
   }
 
   Widget _infoRow(String label, String value) {
@@ -57,7 +48,7 @@ class TransferResultScreen extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              value,
+              value.isEmpty ? 'Không có' : value,
               textAlign: TextAlign.end,
               style: const TextStyle(
                 color: AppTheme.textPrimary,
@@ -93,7 +84,6 @@ class TransferResultScreen extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 20),
-
               Container(
                 width: 88,
                 height: 88,
@@ -107,11 +97,9 @@ class TransferResultScreen extends StatelessWidget {
                   size: 64,
                 ),
               ),
-
               const SizedBox(height: 20),
-
               const Text(
-                'Giao dịch mô phỏng hoàn tất',
+                'Chuyển tiền thành công',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppTheme.textPrimary,
@@ -119,21 +107,16 @@ class TransferResultScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               const Text(
-                'Thông tin giao dịch mẫu đã được ghi nhận trên màn hình. '
-                'Không có tiền thật được chuyển.',
+                'Backend DT08 đã xác nhận và ghi nhận giao dịch trên cơ sở dữ liệu H2 demo.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 13,
                 ),
               ),
-
               const SizedBox(height: 28),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -152,9 +135,7 @@ class TransferResultScreen extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
                     Text(
                       _formatMoney(amount),
                       style: const TextStyle(
@@ -163,18 +144,16 @@ class TransferResultScreen extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const Divider(height: 30),
-
-                    _infoRow('Mã giao dịch', _transactionId),
-                    _infoRow('Thời gian', _transactionTime),
+                    _infoRow('Mã giao dịch', transactionCode),
+                    _infoRow('Trạng thái', 'THANH_CONG'),
                     _infoRow('Người nhận', recipientName),
-                    _infoRow('Số tài khoản', accountNumber),
+                    _infoRow('Số tài khoản nhận', accountNumber),
                     _infoRow('Ngân hàng', bankName),
                     _infoRow('Nội dung', description),
-
+                    const Divider(height: 24),
+                    _infoRow('Số dư còn lại', _formatMoney(remainingBalance)),
                     const SizedBox(height: 12),
-
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
@@ -183,8 +162,7 @@ class TransferResultScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Text(
-                        'Lưu ý: Đây là kết quả mô phỏng phục vụ '
-                        'kiểm thử ứng dụng DT08 Banking.',
+                        'Lưu ý: Đây là giao dịch thử nghiệm trên dữ liệu H2 demo của dự án DT08, không sử dụng tiền thật.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Color(0xFF9A6700),
@@ -195,9 +173,7 @@ class TransferResultScreen extends StatelessWidget {
                   ],
                 ),
               ),
-
               const SizedBox(height: 28),
-
               SizedBox(
                 width: double.infinity,
                 height: 54,

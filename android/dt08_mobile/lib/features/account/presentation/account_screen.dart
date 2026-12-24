@@ -1,10 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../auth/domain/entities/auth_user.dart';
 import '../data/datasources/account_remote_data_source.dart';
 import '../data/models/bank_account.dart';
+import 'account_detail_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.user});
@@ -159,84 +160,101 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _accountCard(BankAccount account) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.primary,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.account_balance_wallet_rounded,
-            color: Colors.white,
-            size: 32,
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AccountDetailScreen(account: account),
           ),
-          const SizedBox(height: 18),
-          const Text(
-            'SỐ DƯ TÀI KHOẢN',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _formatMoney(account.balance, account.currency),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.primary,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.account_balance_wallet_rounded,
+                    color: Colors.white, size: 32),
+                Spacer(),
+                Icon(Icons.arrow_forward_ios_rounded,
+                    color: Colors.white70, size: 17),
+              ],
             ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            account.accountTypeName.isNotEmpty
-                ? account.accountTypeName
-                : account.accountType,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
-          ),
-          const Divider(color: Colors.white30, height: 28),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Số tài khoản',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
+            const SizedBox(height: 18),
+            const Text('SỐ DƯ TÀI KHOẢN',
+                style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const SizedBox(height: 8),
+            Text(
+              _formatMoney(account.balance, account.currency),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              account.accountTypeName.isNotEmpty
+                  ? account.accountTypeName
+                  : account.accountType,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+            ),
+            const Divider(color: Colors.white30, height: 28),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Số tài khoản',
+                      style: TextStyle(color: Colors.white70, fontSize: 12)),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Sao chép số tài khoản',
-                onPressed: account.accountNumber.isEmpty
-                    ? null
-                    : () => _copyAccountNumber(account.accountNumber),
-                icon: const Icon(Icons.copy, color: Colors.white),
-              ),
-            ],
-          ),
-          SelectableText(
-            account.accountNumber.isNotEmpty
-                ? account.accountNumber
-                : 'Chưa có số tài khoản',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+                IconButton(
+                  tooltip: 'Sao chép số tài khoản',
+                  onPressed: account.accountNumber.isEmpty
+                      ? null
+                      : () => _copyAccountNumber(account.accountNumber),
+                  icon: const Icon(Icons.copy, color: Colors.white),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Trạng thái: ${account.status.isEmpty ? 'Chưa xác định' : account.status}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-          Text(
-            'Mã chi nhánh: ${account.branchId}',
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-        ],
+            SelectableText(
+              account.accountNumber.isNotEmpty
+                  ? account.accountNumber
+                  : 'Chưa có số tài khoản',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Trạng thái: ${account.status.isEmpty ? 'Chưa xác định' : account.status}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+            Text(
+              'Mã chi nhánh: ${account.branchId}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            const Text('Nhấn để xem chi tiết',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                )),
+          ],
+        ),
       ),
     );
   }
-
   Widget _messageState({
     required IconData icon,
     required String title,

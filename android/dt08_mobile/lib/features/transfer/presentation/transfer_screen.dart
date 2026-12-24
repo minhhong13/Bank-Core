@@ -1,7 +1,11 @@
+﻿import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../account/data/datasources/account_remote_data_source.dart';
+import '../../account/data/models/bank_account.dart';
 import '../../auth/domain/entities/auth_user.dart';
+import '../data/datasources/transfer_remote_data_source.dart';
 import 'transfer_result_screen.dart';
 
 class TransferScreen extends StatefulWidget {
@@ -15,97 +19,233 @@ class TransferScreen extends StatefulWidget {
 
 class _TransferScreenState extends State<TransferScreen> {
   final _formKey = GlobalKey<FormState>();
-
   final _accountController = TextEditingController();
-  final _nameController = TextEditingController();
-  final _bankController = TextEditingController(text: 'DT08 Banking');
   final _amountController = TextEditingController();
-  final _descriptionController = TextEditingController(
-    text: 'Chuyen tien',
-  );
+  final _descriptionController = TextEditingController(text: 'Chuyen tien');
+
+  final _accountSource = AccountRemoteDataSource();
+  final _transferSource = TransferRemoteDataSource();
+
+  late Future<List<BankAccount>> _accountsFuture;
+  List<BankAccount> _accounts = [];
+  BankAccount? _selectedAccount;
+  TransferRecipient? _recipient;
+
+  bool _lookingUp = false;
+  bool _transferring = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _accountsFuture = _loadAccounts();
+  }
+
+  Future<List<BankAccount>> _loadAccounts() async {
+    final accounts = await _accountSource.getMyAccounts();
+    _accounts = accounts;
+    if (accounts.isNotEmpty) {
+      _selectedAccount ??= accounts.first;
+    }
+    return accounts;
+  }
 
   @override
   void dispose() {
     _accountController.dispose();
-    _nameController.dispose();
-    _bankController.dispose();
     _amountController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
 
-  String _formatMoney(int amount) {
-    final formatted = amount.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (match) => '.',
-    );
-    return '$formatted ₫';
+  String _formatMoney(num amount) {
+    final value = amount.toStringAsFixed(0);
+    return '${value.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => '.')} đ';
   }
 
-  void _confirmTransfer() {
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      final data = error.response?.data;
+      final serverMessage = data is Map
+          ? (data['message'] ?? data['detail'])?.toString()
+          : null;
+
+      if (status == 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      if (status == 403) return 'Bạn không có quyền sử dụng tài khoản nguồn.';
+      if (status == 404) return 'Không tìm thấy tài khoản nhận hoặc tài khoản nguồn.';
+      if (status == 400) return serverMessage ?? 'Thông tin chuyển tiền không hợp lệ hoặc số dư không đủ.';
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Không kết nối được máy chủ DT08. Hãy kiểm tra backend.';
+      }
+      return serverMessage ?? 'Không thể thực hiện yêu cầu. Mã lỗi: ${status ?? 'không rõ'}.';
+    }
+    return error.toString().replaceFirst('Exception: ', '');
+  }
+
+  Future<void> _findRecipient() async {
+    FocusScope.of(context).unfocus();
+    final number = _accountController.text.trim();
+
+    if (!RegExp(r'^[A-Za-z0-9]{6,30}$').hasMatch(number)) {
+      setState(() => _recipient = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Số tài khoản gồm 6–30 chữ cái hoặc chữ số.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _lookingUp = true;
+      _recipient = null;
+    });
+
+    try {
+      final recipient = await _transferSource.findRecipient(number);
+      if (!mounted) return;
+      setState(() => _recipient = recipient);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _lookingUp = false);
+    }
+  }
+
+  Future<void> _confirmTransfer() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
 
-    final amount = int.tryParse(_amountController.text.trim());
-    if (amount == null || amount <= 0) return;
+    final source = _selectedAccount;
+    final recipient = _recipient;
+    final amount = num.tryParse(_amountController.text.trim());
 
-    showDialog<void>(
+    if (source == null || recipient == null || amount == null || amount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng chọn tài khoản và tra cứu người nhận hợp lệ.'),
+        ),
+      );
+      return;
+    }
+
+    if (recipient.accountNumber == source.accountNumber) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không thể chuyển tiền vào chính tài khoản nguồn.'),
+        ),
+      );
+      return;
+    }
+
+    if (source.balance < amount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Số dư tài khoản nguồn không đủ.')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Xác nhận thông tin'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _detail('Người nhận', _nameController.text.trim()),
-              _detail('Số tài khoản', _accountController.text.trim()),
-              _detail('Ngân hàng', _bankController.text.trim()),
-              _detail('Số tiền', _formatMoney(amount)),
-              _detail('Nội dung', _descriptionController.text.trim()),
-              const SizedBox(height: 12),
-              const Text(
-                'Đây là giao diện mô phỏng. Chưa có tiền thật được chuyển.',
-                style: TextStyle(
-                  color: AppTheme.error,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Quay lại'),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xác nhận chuyển tiền'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _detail('Tài khoản nguồn', source.accountNumber),
+            _detail('Người nhận', recipient.fullName),
+            _detail('Tài khoản nhận', recipient.accountNumber),
+            _detail('Số tiền', _formatMoney(amount)),
+            _detail(
+              'Nội dung',
+              _descriptionController.text.trim().isEmpty
+                  ? 'Không có nội dung'
+                  : _descriptionController.text.trim(),
             ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TransferResultScreen(
-                      recipientName: _nameController.text.trim(),
-                      accountNumber: _accountController.text.trim(),
-                      bankName: _bankController.text.trim(),
-                      amount: amount,
-                      description: _descriptionController.text.trim().isEmpty
-                          ? 'Không có nội dung'
-                          : _descriptionController.text.trim(),
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
-                foregroundColor: Colors.white,
+            const SizedBox(height: 12),
+            const Text(
+              'Đây là giao dịch thử nghiệm trên cơ sở dữ liệu H2 demo.',
+              style: TextStyle(
+                color: AppTheme.textSecondary,
+                fontSize: 12,
               ),
-              child: const Text('XÁC NHẬN MÔ PHỎNG'),
             ),
           ],
-        );
-      },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Quay lại'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('XÁC NHẬN'),
+          ),
+        ],
+      ),
     );
+
+    if (confirmed != true || !mounted) return;
+    await _executeTransfer(source, recipient, amount);
+  }
+
+  Future<void> _executeTransfer(
+    BankAccount source,
+    TransferRecipient recipient,
+    num amount,
+  ) async {
+    setState(() => _transferring = true);
+
+    try {
+      final result = await _transferSource.transfer(
+        sourceAccountId: source.accountId,
+        destinationAccountNumber: recipient.accountNumber,
+        amount: amount,
+        description: _descriptionController.text.trim().isEmpty
+            ? 'Khong co noi dung'
+            : _descriptionController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      if (result.status != 'THANH_CONG') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Giao dịch chưa thành công: ${result.status}'),
+          ),
+        );
+        return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => TransferResultScreen(
+            recipientName: recipient.fullName,
+            accountNumber: result.destinationAccount,
+            bankName: 'DT08 Banking - H2 Demo',
+            amount: amount.round(),
+            description: _descriptionController.text.trim().isEmpty
+                ? 'Khong co noi dung'
+                : _descriptionController.text.trim(),
+            transactionCode: result.transactionCode,
+            remainingBalance: result.remainingBalance,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorMessage(error))),
+      );
+    } finally {
+      if (mounted) setState(() => _transferring = false);
+    }
   }
 
   Widget _detail(String title, String value) {
@@ -141,19 +281,17 @@ class _TransferScreenState extends State<TransferScreen> {
     );
   }
 
-  Widget _buildLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppTheme.textPrimary,
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: AppTheme.textPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
-      ),
-    );
-  }
+      );
 
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
@@ -196,198 +334,296 @@ class _TransferScreenState extends State<TransferScreen> {
         elevation: 0,
       ),
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+        child: FutureBuilder<List<BankAccount>>(
+          future: _accountsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'TÀI KHOẢN NGUỒN',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
-                          letterSpacing: 1,
-                        ),
-                      ),
+                      Text(_errorMessage(snapshot.error!)),
                       const SizedBox(height: 12),
-                      Text(
-                        displayName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      const Text(
-                        'Chưa có tài khoản nguồn',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(color: Colors.white30),
-                      const Text(
-                        'Số dư khả dụng',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      const Text(
-                        'Chưa có dữ liệu',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 23,
-                        ),
+                      ElevatedButton(
+                        onPressed: () => setState(() {
+                          _accountsFuture = _loadAccounts();
+                        }),
+                        child: const Text('Thử lại'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 26),
-                const Text(
-                  'THÔNG TIN NGƯỜI NHẬN',
-                  style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.7,
-                  ),
-                ),
-                const SizedBox(height: 18),
+              );
+            }
 
-                _buildLabel('Số tài khoản người nhận'),
-                TextFormField(
-                  controller: _accountController,
-                  keyboardType: TextInputType.number,
-                  decoration: _decoration(
-                    'Nhập số tài khoản',
-                    Icons.account_balance_outlined,
-                  ),
-                  validator: (value) {
-                    final account = value?.trim() ?? '';
-                    if (account.isEmpty) {
-                      return 'Vui lòng nhập số tài khoản';
-                    }
-                    if (!RegExp(r'^\d{6,20}$').hasMatch(account)) {
-                      return 'Số tài khoản phải có 6–20 chữ số';
-                    }
-                    return null;
-                  },
-                ),
+            if (_accounts.isEmpty) {
+              return const Center(
+                child: Text('Bạn chưa có tài khoản nguồn.'),
+              );
+            }
 
-                const SizedBox(height: 18),
-                _buildLabel('Tên người nhận'),
-                TextFormField(
-                  controller: _nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: _decoration(
-                    'Nhập tên người nhận',
-                    Icons.person_outline,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Vui lòng nhập tên người nhận';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 18),
-                _buildLabel('Ngân hàng nhận'),
-                TextFormField(
-                  controller: _bankController,
-                  decoration: _decoration(
-                    'Nhập tên ngân hàng',
-                    Icons.account_balance,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Vui lòng nhập ngân hàng nhận';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 18),
-                _buildLabel('Số tiền chuyển (VND)'),
-                TextFormField(
-                  controller: _amountController,
-                  keyboardType: TextInputType.number,
-                  decoration: _decoration(
-                    'Nhập số tiền cần chuyển',
-                    Icons.payments_outlined,
-                  ),
-                  validator: (value) {
-                    final amount = int.tryParse(value?.trim() ?? '');
-                    if (amount == null || amount <= 0) {
-                      return 'Vui lòng nhập số tiền hợp lệ';
-                    }
-                    return null;
-                  },
-                ),
-
-                const SizedBox(height: 18),
-                _buildLabel('Nội dung chuyển tiền'),
-                TextFormField(
-                  controller: _descriptionController,
-                  maxLines: 3,
-                  maxLength: 150,
-                  decoration: _decoration(
-                    'Nhập nội dung chuyển tiền',
-                    Icons.edit_note,
-                  ),
-                ),
-
-                const SizedBox(height: 26),
-                SizedBox(
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    onPressed: _confirmTransfer,
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                    label: const Text(
-                      'TIẾP TỤC',
+            return Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'TÀI KHOẢN NGUỒN',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<BankAccount>(
+                            initialValue: _selectedAccount,
+                            isExpanded: true,
+                            dropdownColor: Colors.white,
+                            decoration: const InputDecoration(
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(),
+                            ),
+                            selectedItemBuilder: (context) {
+                              return _accounts.map((account) {
+                                return Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${account.accountNumber} (${account.accountTypeName})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList();
+                            },
+                            items: _accounts.map((account) {
+                              return DropdownMenuItem<BankAccount>(
+                                value: account,
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: Text(
+                                    '${account.accountNumber} (${account.accountTypeName})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (account) {
+                              setState(() => _selectedAccount = account);
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'Số dư khả dụng',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            _selectedAccount == null
+                                ? 'Chưa có dữ liệu'
+                                : _formatMoney(_selectedAccount!.balance),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 23,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    const Text(
+                      'THÔNG TIN NGƯỜI NHẬN',
                       style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        fontSize: 15,
+                        letterSpacing: 0.7,
                       ),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                    const SizedBox(height: 18),
+                    _label('Số tài khoản người nhận'),
+                    TextFormField(
+                      controller: _accountController,
+                      textCapitalization: TextCapitalization.characters,
+                      onChanged: (_) => setState(() => _recipient = null),
+                      onFieldSubmitted: (_) => _findRecipient(),
+                      decoration: _decoration(
+                        'Nhập số tài khoản',
+                        Icons.account_balance_outlined,
+                      ),
+                      validator: (value) {
+                        final account = value?.trim() ?? '';
+                        if (!RegExp(r'^[A-Za-z0-9]{6,30}$').hasMatch(account)) {
+                          return 'Nhập 6–30 chữ cái hoặc chữ số';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _lookingUp ? null : _findRecipient,
+                      icon: _lookingUp
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.search),
+                      label: Text(
+                        _lookingUp
+                            ? 'Đang tra cứu...'
+                            : 'Tra cứu người nhận',
                       ),
                     ),
-                  ),
+                    if (_recipient != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.green.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.verified_user,
+                              color: Colors.green,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _recipient!.fullName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    _recipient!.accountNumber,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    _label('Số tiền chuyển (VND)'),
+                    TextFormField(
+                      controller: _amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: _decoration(
+                        'Nhập số tiền cần chuyển',
+                        Icons.payments_outlined,
+                      ),
+                      validator: (value) {
+                        final amount = num.tryParse(value?.trim() ?? '');
+                        if (amount == null || amount <= 0) {
+                          return 'Nhập số tiền hợp lệ';
+                        }
+                        if (amount > 9999999999999999) {
+                          return 'Số tiền vượt giới hạn';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    _label('Nội dung chuyển tiền'),
+                    TextFormField(
+                      controller: _descriptionController,
+                      maxLines: 3,
+                      maxLength: 150,
+                      decoration: _decoration(
+                        'Nhập nội dung chuyển tiền',
+                        Icons.edit_note,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    SizedBox(
+                      height: 54,
+                      child: ElevatedButton.icon(
+                        onPressed: _transferring ? null : _confirmTransfer,
+                        icon: _transferring
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.arrow_forward_rounded),
+                        label: Text(
+                          _transferring ? 'ĐANG XỬ LÝ...' : 'TIẾP TỤC',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Chỉ sử dụng dữ liệu giả lập trên H2 demo của dự án DT08.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Lưu ý: Đây là giao diện thử nghiệm sử dụng dữ liệu mẫu. '
-                  'Không thực hiện giao dịch ngân hàng thật.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
