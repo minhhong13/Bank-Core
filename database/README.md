@@ -62,7 +62,7 @@ SELECT * FROM loai_tai_khoan;
 | 26 | Dữ liệu demo (`context:demo`): nhân viên, khách hàng, tài khoản, giao dịch mẫu | `contract/seed-data.md` |
 | 27 | Application context `CTX_NGAN_HANG`, chỉ PKG_AUTH đặt được | BR27 |
 | 28–31 | Phần khai báo PKG_AUTH, PKG_TAI_KHOAN, PKG_GIAO_DICH, PKG_BAO_CAO; 30 có thêm 2 thủ tục nội bộ ở M3 | Bảng 4.1, `CHANGES.md` |
-| 32–35 | Thân 4 package: bản M1 là stub, thay dần bằng bản thật (PKG_AUTH ở M2, PKG_GIAO_DICH và PKG_TAI_KHOAN ở M3, `tinh_lai` ở M4) | tài liệu chuẩn, `contract/seed-data.md` |
+| 32–35 | Thân 4 package: bản M1 là stub, thay dần bằng bản thật (PKG_AUTH ở M2, PKG_GIAO_DICH và PKG_TAI_KHOAN ở M3, `tinh_lai` và PKG_BAO_CAO ở M4) | tài liệu chuẩn, `contract/seed-data.md` |
 | 36 | Quyền EXECUTE trên 4 package cho DT08_APP; dừng nếu package chưa biên dịch sạch | mục 3.5 |
 | 37 | 3 vai trò CSDL: R_DT08_DOC, R_DT08_GHI_DANH_MUC, R_DT08_GOI_PACKAGE | mục 3.5 |
 | 38 | Gán vai trò cho DT08_APP, DT08_READ; thu hồi quyền cấp thẳng của 06, 20, 36 | mục 3.5 |
@@ -133,8 +133,7 @@ Bút toán không sửa, xóa được, kể cả bằng DT08_OWNER. Ngày đáo
 Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (thân). Changeset 28–35 là file `.yaml` dùng `sqlFile` trỏ tới chúng, có `runOnChange: true`: sửa file mã nguồn rồi chạy `update` thì Liquibase tự chạy lại `CREATE OR REPLACE`, không viết changeset mới. Package, view và trigger là các ngoại lệ của quy tắc không sửa file đã chạy.
 
 - **`.pks` đã chốt ở M1.** Chỉ sửa theo quy trình đổi hợp đồng ở mục 5.4 tài liệu chuẩn: pull request có đủ ba người duyệt, ghi `CHANGES.md`. Mọi thay đổi trong `contract/` cũng vậy. Thêm thủ tục mới thì được; đổi tên, kiểu, thứ tự tham số phải hẹn ngày áp dụng.
-- **`.pkb` thay dần**: stub ở M1; PKG_AUTH (M2), PKG_GIAO_DICH (M3, `tinh_lai` ở M4), PKG_TAI_KHOAN (M3) và `chot_so_cuoi_ngay` của PKG_BAO_CAO (M4) đã là bản thật; còn `doi_soat`, `tong_so_du_he_thong` làm tiếp ở M4.
-- **Stub M1** (`doi_soat`, `tong_so_du_he_thong`) trả dữ liệu cố định theo `contract/seed-data.md`, không đọc, không ghi bảng, chưa kiểm tra vai trò. Số tiền 999999999 báo -20001; tài khoản không có trong seed (ví dụ tk_id 0, số 0000000000) báo -20005. Giá trị trả về của từng thủ tục ghi ở đầu mỗi file `.pkb`.
+- **`.pkb` thay dần**: stub ở M1; PKG_AUTH (M2), PKG_GIAO_DICH (M3, `tinh_lai` ở M4), PKG_TAI_KHOAN (M3), PKG_BAO_CAO (M4). Cả bốn package đã là bản thật.
 - **PKG_GIAO_DICH bản thật** (chuyen_tien, nap_tien, rut_tien, hoan_tac, cap_quy, kiem_tra_han_muc):
   - Gọi `PKG_AUTH.dat_phien` trước. `p_nguoi_id` phải trùng người dùng của phiên và vai trò phải đúng như ghi ở `.pks`, sai thì -20022.
   - Thủ tục không COMMIT: backend COMMIT khi thành công, ROLLBACK khi có lỗi (BR25). Lỗi nào cũng làm mất luôn dòng YEU_CAU, nên gửi lại cùng mã được xử lý như yêu cầu mới.
@@ -156,6 +155,21 @@ Mỗi package có hai file mã nguồn: `.pks` (phần khai báo) và `.pkb` (th
   - Một tài khoản lỗi không làm dừng cả lần chạy và không báo lỗi Oracle: `o_so_loi` lớn hơn 0, LAN_CHOT_SO là CO_LOI, danh sách nằm ở `chi_tiet_loi`. Gọi lại cùng ngày thì chỉ làm phần còn thiếu.
   - `o_so_tk` là số tài khoản xử lý trong lần gọi đó: số tài khoản vừa chốt số dư, hoặc số sổ tiết kiệm vừa ghi lãi nếu dừng ở giai đoạn 1.
   - Khóa EOD dùng `DBMS_LOCK`, cần quyền ở mục 11 của `server/README.md`.
+- **PKG_BAO_CAO.doi_soat, tong_so_du_he_thong bản thật** (UC15), chỉ KIEM_TOAN_VIEN gọi được:
+  - Backend mở giao dịch chỉ đọc rồi mới gọi (BR25). Con trỏ không có dòng nào là CÂN; mỗi dòng một chênh lệch, đủ 8 cột như ghi ở `pkg_bao_cao.pks`. Mã `ma_kiem_tra` theo UC15:
+
+    | Mã | Kiểm tra |
+    |---|---|
+    | a | Giao dịch có ít nhất hai bút toán, tổng Nợ bằng tổng Có |
+    | b | Bút toán đúng cấu trúc của loại giao dịch; HOAN_TAC đảo đúng giao dịch gốc; DA_HOAN_TAC khi và chỉ khi có giao dịch đảo |
+    | c | `so_du` và `so_du_sau` của bút toán cuối bằng tổng sổ cái |
+    | d | Trạng thái PHONG_TOA khớp bản ghi phong tỏa đang mở |
+    | e | SO_DU_CUOI_NGAY khớp sổ cái đến hết ngày đó |
+    | f | Tài khoản tiết kiệm có đúng một bản ghi TIET_KIEM, loại khác không có |
+    | g | Đúng một hội sở, đủ tài khoản nội bộ |
+
+  - Một giao dịch có thể sai cả (a) và (b), khi đó có hai dòng. Mã chi nhánh không tồn tại trả một dòng mã g, không trả rỗng.
+  - `tong_so_du_he_thong` chỉ gọi khi đối soát toàn hệ thống (UC15 bước 7).
 - **Backend gọi package** bằng tài khoản DT08_APP, ghi kèm schema chủ: `DT08_OWNER.PKG_GIAO_DICH.CHUYEN_TIEN(...)`, hoặc chạy `ALTER SESSION SET CURRENT_SCHEMA = DT08_OWNER` khi mở kết nối.
 - **Oracle tạo package, trigger có lỗi biên dịch mà Liquibase không báo lỗi.** Changeset 36 kiểm tra đủ 8 đối tượng VALID trước khi cấp quyền. Trigger lỗi biên dịch trên một bảng làm mọi câu ghi vào bảng đó hỏng (ORA-04098). Sau mỗi lần sửa mã nguồn và chạy `update`, kiểm tra lại:
 
@@ -168,4 +182,4 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
 2. **M3** đã đủ phần CSDL: 3 view (39–42), 9 trigger (43–51), thân thật PKG_GIAO_DICH và PKG_TAI_KHOAN.
-3. **M4**: chốt sổ; PKG_BAO_CAO; chỉ mục và EXPLAIN; kịch bản deadlock; đủ test package.
+3. **M4** đã có tính lãi, chốt sổ, đối soát; còn chỉ mục và EXPLAIN, kịch bản deadlock, đủ test package.
