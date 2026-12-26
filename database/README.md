@@ -183,4 +183,4 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
 2. **M3** đã đủ phần CSDL: 3 view (39–42), 9 trigger (43–51), thân thật PKG_GIAO_DICH và PKG_TAI_KHOAN.
-3. **M4** đã có tính lãi, chốt sổ, đối soát, chỉ mục và EXPLAIN; còn kịch bản deadlock, đủ test package.
+3. **M4** đã có tính lãi, chốt sổ, đối soát, chỉ mục và EXPLAIN (`explain/`), kịch bản deadlock và test (`test/`).

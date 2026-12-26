@@ -8,8 +8,11 @@ Mọi script chạy trên Oracle thật, chỉ trên DT08DEV: tự dừng nếu 
 | `kiem_tra_chot_so.sh` | Chốt sổ cuối ngày (UC19, BR22) | 38 |
 | `kiem_tra_doi_soat.sh` | Đối soát (UC15), có TC13, TC17, TC20 | 36 |
 | `kich_ban_deadlock.sh` | Deadlock bằng hai phiên và cách sửa (mục 1.3, BR08), TC01 | 8 |
+| `kiem_tra_tinh_huong_bien.sh` | TC02 đến TC20 ở mức CSDL và 10 ca vi phạm ràng buộc | 39 |
 
-`kich_ban_deadlock.sh` cần dữ liệu lớn: chạy `../explain/nap_va_do.sh` trước.
+Tổng cộng 144 kiểm tra.
+
+Hai script `kich_ban_deadlock.sh` và `kiem_tra_tinh_huong_bien.sh` cần dữ liệu lớn: chạy `../explain/nap_va_do.sh` trước.
 
 ## Deadlock: gõ tay trên hai cửa sổ SQL*Plus
 
@@ -29,3 +32,13 @@ Lệnh khóa: `SELECT so_du FROM tai_khoan WHERE so_tai_khoan = '<số tài kho�
 2. Cửa sổ 2 khóa `1002000001`: đứng chờ, không lỗi.
 3. Cửa sổ 1 khóa `1002000002`, rồi `ROLLBACK;`.
 4. Cửa sổ 2 đi tiếp: khóa `1002000002`, rồi `ROLLBACK;`.
+
+## Tình huống biên của báo cáo
+
+| Mã | Script |
+|---|---|
+| TC01 | `kich_ban_deadlock.sh` |
+| TC02–TC10, TC12, TC14–TC16, TC18, TC19 | `kiem_tra_tinh_huong_bien.sh` |
+| TC11, TC13, TC17, TC20 | `kiem_tra_tinh_huong_bien.sh`, chi tiết hơn ở `kiem_tra_chot_so.sh` và `kiem_tra_doi_soat.sh` |
+
+TC16 ở đây chỉ kiểm tra `phien_ban_token` tăng; việc từ chối token cũ do backend làm nên TV3 kiểm thử qua API.
