@@ -52,3 +52,4 @@ databaseChangeLog:
   - include: { file: changes/20261211-49-trg-nd-vai-tro.yaml, relativeToChangelogFile: true }
   - include: { file: changes/20261211-50-trg-cn-khong-chu-trinh.yaml, relativeToChangelogFile: true }
   - include: { file: changes/20261211-51-trg-tiet-kiem-dao-han.yaml, relativeToChangelogFile: true }
+  - include: { file: changes/20261227-52-chi-muc.sql, relativeToChangelogFile: true }

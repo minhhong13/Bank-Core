@@ -1,6 +1,5 @@
 CREATE OR REPLACE PACKAGE BODY pkg_giao_dich AS
-    -- Thân thật của PKG_GIAO_DICH (M3), thay bản stub M1. Phần khai báo (pkg_giao_dich.pks) giữ nguyên.
-    -- tinh_lai làm thật ở M4 cùng chốt sổ; hiện chỉ kiểm tra vai trò rồi trả 2, 0 như stub.
+    -- Thân thật của PKG_GIAO_DICH (M3, tinh_lai ở M4), thay bản stub M1. Phần khai báo (pkg_giao_dich.pks) giữ nguyên.
     -- nap_tien_mo_tai_khoan và tat_toan chỉ PKG_TAI_KHOAN gọi được (ACCESSIBLE BY), xem phần khai báo.
     --
     -- Trình tự chung của chuyen_tien, nap_tien, rut_tien, hoan_tac:
@@ -13,6 +12,8 @@ CREATE OR REPLACE PACKAGE BODY pkg_giao_dich AS
     --      cập nhật so_du, lưu kết quả vào YEU_CAU. Không COMMIT hay ROLLBACK (BR25).
     -- Quy ước số dư: Có cộng, Nợ trừ, kể cả tài khoản nội bộ (BR17). Tồn quỹ tiền mặt là số dư tài khoản quỹ
     -- đổi dấu (BR20). Dòng bút toán Nợ đứng trước dòng Có, như dữ liệu seed.
+    --
+    -- Riêng tinh_lai là giai đoạn 1 của chốt sổ nên COMMIT sau từng tài khoản (UC19 bước 4, ngoại lệ của BR25).
 
     c_ngu_canh  CONSTANT VARCHAR2(30) := 'CTX_NGAN_HANG';
     c_tien_max  CONSTANT NUMBER := 999999999999999999;    -- giới hạn của cột NUMBER(18)
@@ -819,17 +820,117 @@ CREATE OR REPLACE PACKAGE BODY pkg_giao_dich AS
                       o_gd_id);
     END cap_quy;
 
+    -- Ghi lãi ngày p_ngay cho một tài khoản tiết kiệm (BR11): lãi đơn trên tiền gửi ban đầu, Nợ CHI_LAI, Có tài khoản.
+    -- tinh_lai gọi trong giao dịch riêng của từng tài khoản. Lãi dưới 1 đồng thì không ghi.
+    PROCEDURE ghi_lai(
+        p_tk_id     IN NUMBER,
+        p_ngay      IN DATE,
+        p_nguoi_id  IN NUMBER
+    ) IS
+        l_ma        giao_dich.ma_tham_chieu%TYPE;
+        l_chi_lai   NUMBER;
+        l_ds        t_ds_so;
+        l_dem       NUMBER;
+        l_goc       NUMBER;
+        l_lai_suat  bieu_lai_suat.lai_suat_nam%TYPE;
+        l_lai       NUMBER;
+        l_gd_id     NUMBER;
+    BEGIN
+        l_ma      := 'LAI-' || TO_CHAR(p_ngay, 'YYYYMMDD') || '-' || TO_CHAR(p_tk_id);
+        l_chi_lai := tk_hoi_so('CHI_LAI');
+        l_ds(1) := p_tk_id;
+        l_ds(2) := l_chi_lai;
+        khoa_theo_thu_tu(l_ds);
+        -- Kiểm tra lại sau khi khóa: lần chạy khác có thể vừa ghi lãi ngày này xong
+        SELECT COUNT(*) INTO l_dem FROM giao_dich WHERE ma_tham_chieu = l_ma;
+        IF l_dem > 0 THEN
+            RETURN;
+        END IF;
+        -- Tiền gốc là tiền gửi ban đầu, không gồm lãi đã nhận. Tiết kiệm chỉ có một lần nạp, khi mở (BR18).
+        SELECT NVL(SUM(bt.so_tien), 0) INTO l_goc
+          FROM but_toan bt
+          JOIN giao_dich gd ON gd.gd_id = bt.gd_id
+         WHERE bt.tk_id = p_tk_id
+           AND bt.loai_but_toan = 'CO'
+           AND gd.loai_gd = 'NAP_TIEN';
+        -- Lãi suất đã chốt khi mở (BR19)
+        SELECT bls.lai_suat_nam INTO l_lai_suat
+          FROM tiet_kiem s
+          JOIN bieu_lai_suat bls ON bls.bls_id = s.bls_id
+         WHERE s.tk_id = p_tk_id;
+        l_lai := ROUND(l_goc * l_lai_suat / 100 / 365, 0);
+        IF l_lai < 1 THEN
+            RETURN;
+        END IF;
+        ghi_giao_dich('TINH_LAI', l_lai, 'Lãi tiết kiệm ngày ' || TO_CHAR(p_ngay, 'DD/MM/YYYY'), l_ma, p_nguoi_id,
+                      NULL, NULL, p_ngay,
+                      l_chi_lai, 'NO', l_lai,
+                      p_tk_id, 'CO', l_lai,
+                      NULL, NULL, NULL,
+                      l_gd_id);
+    END ghi_lai;
+
+    -- Mỗi tài khoản một giao dịch, xong thì COMMIT. Lỗi ở tài khoản nào thì ROLLBACK riêng tài khoản đó, đếm vào
+    -- o_so_loi rồi làm tiếp; chạy lại cùng ngày chỉ làm các tài khoản còn thiếu (UC19 3c). Vì có COMMIT và ROLLBACK,
+    -- nơi gọi không được có thay đổi chưa lưu.
+    -- o_so_tk là số tài khoản làm xong trong lần gọi này, không đếm tài khoản đã có lãi từ trước.
+    -- Ngày chưa kết thúc theo giờ Việt Nam thì không có tài khoản nào đủ điều kiện: không ghi, không COMMIT.
     PROCEDURE tinh_lai(
         p_ngay      IN  DATE,
         p_nguoi_id  IN  NUMBER,
         o_so_tk     OUT NUMBER,
         o_so_loi    OUT NUMBER
     ) IS
+        l_ngay       DATE := TRUNC(p_ngay);
+        l_hom_nay    DATE;
+        l_dau_ma     VARCHAR2(20);
+        l_ds_tk      t_ds_so;
+        l_so_tk      PLS_INTEGER := 0;
+        l_so_loi     PLS_INTEGER := 0;
+        l_thong_bao  VARCHAR2(2000);
+        l_loi        JSON_OBJECT_T;
+        l_ds_loi     JSON_ARRAY_T := JSON_ARRAY_T();
+        l_chi_tiet   CLOB;
     BEGIN
-        -- Làm thật ở M4 cùng chot_so_cuoi_ngay. Hiện chỉ kiểm tra vai trò (BR27, TC19) rồi trả giá trị như stub.
         kiem_tra_quyen(p_nguoi_id, 'QUAN_TRI');
-        o_so_tk  := 2;
-        o_so_loi := 0;
+        l_hom_nay := ngay_nghiep_vu;
+        l_dau_ma  := 'LAI-' || TO_CHAR(l_ngay, 'YYYYMMDD') || '-';
+        -- BR11: hưởng lãi ngày d khi ngày mở <= d < ngày đáo hạn, không xét trạng thái hiện tại. ngay_mo đã lưu theo
+        -- giờ Việt Nam (BR24).
+        SELECT tk.tk_id BULK COLLECT INTO l_ds_tk
+          FROM tiet_kiem s
+          JOIN tai_khoan tk ON tk.tk_id = s.tk_id
+         WHERE TRUNC(CAST(tk.ngay_mo AS DATE)) <= l_ngay
+           AND s.ngay_dao_han > l_ngay
+           AND l_ngay < l_hom_nay
+           AND NOT EXISTS (SELECT 1 FROM giao_dich gd WHERE gd.ma_tham_chieu = l_dau_ma || TO_CHAR(tk.tk_id))
+         ORDER BY tk.tk_id;
+
+        FOR i IN 1 .. l_ds_tk.COUNT LOOP
+            BEGIN
+                ghi_lai(l_ds_tk(i), l_ngay, p_nguoi_id);
+                COMMIT;
+                l_so_tk := l_so_tk + 1;
+            EXCEPTION
+                WHEN OTHERS THEN
+                    l_thong_bao := SUBSTR(SQLERRM, 1, 400);
+                    ROLLBACK;
+                    l_so_loi := l_so_loi + 1;
+                    l_loi := JSON_OBJECT_T();
+                    l_loi.put('tk_id', l_ds_tk(i));
+                    l_loi.put('loi', l_thong_bao);
+                    l_ds_loi.append(l_loi);
+            END;
+        END LOOP;
+
+        -- Danh sách lỗi cho lần chốt sổ đang chạy (Bảng A.16). Gọi ngoài chốt sổ thì không có dòng nào để ghi.
+        IF l_so_loi > 0 THEN
+            l_chi_tiet := l_ds_loi.to_clob();
+            UPDATE lan_chot_so SET chi_tiet_loi = l_chi_tiet WHERE ngay = l_ngay AND trang_thai = 'DANG_CHAY';
+            COMMIT;
+        END IF;
+        o_so_tk  := l_so_tk;
+        o_so_loi := l_so_loi;
     END tinh_lai;
 
     FUNCTION kiem_tra_han_muc(

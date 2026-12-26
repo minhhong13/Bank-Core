@@ -1,0 +1,2 @@
+# Script chay tren Linux phai giu xuong dong kieu LF, ke ca khi checkout tren Windows
+*.sh text eol=lf
