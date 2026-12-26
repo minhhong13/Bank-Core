@@ -14,6 +14,7 @@ Thiết kế gốc là Bảng 3.2, Phụ lục A và các BR trong báo cáo; t�
 Cách TV1 áp mẫu ràng buộc cho hai trường hợp tài liệu chưa nói rõ:
 
 - Ràng buộc hoặc chỉ mục trên nhiều cột: `<CỘT>` gồm đủ các cột theo thứ tự trong bảng, nối bằng `_`. Ví dụ `CK_TAI_KHOAN_KH_ID_SO_DU`, `UQ_BIEU_LAI_SUAT_KY_HAN_THANG_HIEU_LUC_TU`.
+- Chỉ mục thường (`IDX_`) trên nhiều cột: ghi theo thứ tự cột trong chỉ mục, vì thứ tự đó quyết định truy vấn nào dùng được. Ví dụ `IDX_BUT_TOAN_TK_ID_GD_ID`.
 - Bảng có hai khóa ngoại tới cùng một bảng cha: thêm tên cột khóa ngoại vào cuối. Ví dụ `FK_PHONG_TOA_NGUOI_DUNG_ND_ID`, `FK_PHONG_TOA_NGUOI_DUNG_NGUOI_MO_ID`.
 
 ## Loại dữ liệu

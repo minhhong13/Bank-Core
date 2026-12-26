@@ -71,6 +71,7 @@ SELECT * FROM loai_tai_khoan;
 | 43–44 | Trigger sổ cái TRG_BUT_TOAN_BAT_BIEN, TRG_GD_CAN_BANG | Bảng 3.6 |
 | 45–48 | Trigger kiểm toán TAI_KHOAN, NGUOI_DUNG, LOAI_TAI_KHOAN, BIEU_LAI_SUAT | Bảng 3.6, BR16 |
 | 49–51 | Trigger TRG_ND_VAI_TRO, TRG_CN_KHONG_CHU_TRINH, TRG_TIET_KIEM_DAO_HAN | Bảng 3.6, Bảng 3.4 |
+| 52 | 4 chỉ mục phục vụ truy vấn; số liệu đo trước và sau ở `explain/README.md` | Bảng 3.6 |
 
 Các thay đổi tên cột, kiểu cột ghi trong `CHANGES.md`. Hai file seed cũ `20261210-21-du-lieu-khoi-tao.sql` và `20261210-22-du-lieu-demo.sql` đã bỏ: chúng dùng tên cột cũ và chưa từng nằm trong `db.changelog-master.yaml`. CSDL nào đã chạy chúng thì `liquibase history` vẫn hiện hai dòng đó, không ảnh hưởng gì.
 
@@ -182,4 +183,4 @@ SELECT name, type, line, position, text FROM user_errors ORDER BY name, type, se
 
 1. **M2** đã đủ: changelog 17 bảng chạy sạch, Phụ lục A khớp changelog, vai trò CSDL và GRANT (37, 38), PKG_AUTH bản thật.
 2. **M3** đã đủ phần CSDL: 3 view (39–42), 9 trigger (43–51), thân thật PKG_GIAO_DICH và PKG_TAI_KHOAN.
-3. **M4** đã có tính lãi, chốt sổ, đối soát; còn chỉ mục và EXPLAIN, kịch bản deadlock, đủ test package.
+3. **M4** đã có tính lãi, chốt sổ, đối soát, chỉ mục và EXPLAIN; còn kịch bản deadlock, đủ test package.

@@ -1,0 +1,283 @@
+=== PHAN 0: kiem tra
+O dia con trong: 42128 MB
+=== PHAN 1: nap du lieu (cho vai phut, man hinh dung im la binh thuong)
+Da nap them 25 ngay giao dich
+=== PHAN 2: do truoc va sau khi co chi muc
+--- Ke hoach TRUOC khi co chi muc
+SQL_ID  8w4pwuw944qg4, child number 0
+-------------------------------------
+SELECT /* DO Q1 truoc */ * FROM v_sao_ke WHERE tk_id = 205 AND
+ngay_hach_toan BETWEEN DATE '2026-12-10' AND DATE '2026-12-25' ORDER BY
+ngay_hach_toan DESC, gd_id DESC, dong DESC FETCH FIRST 20 ROWS ONLY
+
+Plan hash value: 4136983871
+
+-------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                       | Name         | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                |              |      1 |        |     20 |00:00:00.01 |    1785 |       |       |          |
+|   1 |  COUNT STOPKEY                  |              |      1 |        |     20 |00:00:00.01 |    1785 |       |       |          |
+|   2 |   VIEW                          |              |      1 |     70 |     20 |00:00:00.01 |    1785 |       |       |          |
+|   3 |    SORT ORDER BY STOPKEY        |              |      1 |     70 |     20 |00:00:00.01 |    1785 |  9216 |  9216 | 8192  (0)|
+|   4 |     NESTED LOOPS                |              |      1 |     70 |     87 |00:00:00.01 |    1785 |       |       |          |
+|   5 |      NESTED LOOPS               |              |      1 |     70 |    103 |00:00:00.01 |    1682 |       |       |          |
+|   6 |       TABLE ACCESS FULL         | BUT_TOAN     |      1 |     70 |    103 |00:00:00.01 |    1577 |       |       |          |
+|   7 |       INDEX UNIQUE SCAN         | PK_GIAO_DICH |    103 |      1 |    103 |00:00:00.01 |     105 |       |       |          |
+|   8 |      TABLE ACCESS BY INDEX ROWID| GIAO_DICH    |    103 |      1 |     87 |00:00:00.01 |     103 |       |       |          |
+-------------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  68bmhmxun7kqa, child number 0
+-------------------------------------
+SELECT /* DO Q2 truoc */ so_tai_khoan, trang_thai, so_du FROM tai_khoan
+WHERE kh_id = 3055 ORDER BY trang_thai, so_tai_khoan
+
+Plan hash value: 187550036
+
+---------------------------------------------------------------------------------------------------------------------
+| Id  | Operation          | Name      | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+---------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT   |           |      1 |        |      3 |00:00:00.01 |      52 |       |       |          |
+|   1 |  SORT ORDER BY     |           |      1 |      2 |      3 |00:00:00.01 |      52 |  2048 |  2048 | 2048  (0)|
+|   2 |   TABLE ACCESS FULL| TAI_KHOAN |      1 |      2 |      3 |00:00:00.01 |      52 |       |       |          |
+---------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  20dw5p7pcj910, child number 0
+-------------------------------------
+SELECT /* DO Q3 truoc */ * FROM (SELECT tk_id, so_tai_khoan, so_du FROM
+tai_khoan WHERE CASE WHEN trang_thai = 'HOAT_DONG' THEN cn_id END = 2
+ORDER BY so_tai_khoan) WHERE ROWNUM <= 20
+
+Plan hash value: 1342063188
+
+--------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation               | Name      | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+--------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT        |           |      1 |        |     20 |00:00:00.01 |      52 |       |       |          |
+|   1 |  COUNT STOPKEY          |           |      1 |        |     20 |00:00:00.01 |      52 |       |       |          |
+|   2 |   VIEW                  |           |      1 |     56 |     20 |00:00:00.01 |      52 |       |       |          |
+|   3 |    SORT ORDER BY STOPKEY|           |      1 |     56 |     20 |00:00:00.01 |      52 |  2048 |  2048 | 2048  (0)|
+|   4 |     TABLE ACCESS FULL   | TAI_KHOAN |      1 |     56 |   2098 |00:00:00.01 |      52 |       |       |          |
+--------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  1a6px3xgx70xt, child number 0
+-------------------------------------
+SELECT /* DO Q4 truoc */ * FROM v_tong_hop_ngay WHERE ngay_hach_toan =
+DATE '2026-12-15'
+
+Plan hash value: 2339120336
+
+-------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation              | Name      | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT       |           |      1 |        |      6 |00:00:00.06 |    4341 |       |       |          |
+|   1 |  HASH GROUP BY         |           |      1 |      8 |      6 |00:00:00.06 |    4341 |   906K|   906K|          |
+|   2 |   HASH JOIN RIGHT OUTER|           |      1 |   9799 |   9799 |00:00:00.06 |    4341 |  6643K|  2659K| 6900K (0)|
+|   3 |    VIEW                |           |      1 |    287 |    102K|00:00:00.04 |    1629 |       |       |          |
+|   4 |     HASH GROUP BY      |           |      1 |    287 |    102K|00:00:00.04 |    1629 |  8692K|  3093K| 9623K (0)|
+|   5 |      HASH JOIN         |           |      1 |    287 |    102K|00:00:00.02 |    1629 |  2078K|  2078K|  982K (0)|
+|   6 |       TABLE ACCESS FULL| TAI_KHOAN |      1 |      3 |      3 |00:00:00.01 |      52 |       |       |          |
+|   7 |       TABLE ACCESS FULL| BUT_TOAN  |      1 |    400K|    400K|00:00:00.01 |    1577 |       |       |          |
+|   8 |    TABLE ACCESS FULL   | GIAO_DICH |      1 |   9799 |   9799 |00:00:00.01 |    2712 |       |       |          |
+-------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  8tcmftzmy3r4j, child number 0
+-------------------------------------
+SELECT /* DO Q5 truoc */ NVL(SUM(gd.so_tien), 0) FROM giao_dich gd
+WHERE gd.ngay_hach_toan = DATE '2026-12-15' AND gd.loai_gd IN
+('CHUYEN_TIEN', 'RUT_TIEN') AND gd.trang_thai = 'THANH_CONG' AND EXISTS
+(SELECT 1 FROM but_toan bt WHERE bt.gd_id = gd.gd_id AND bt.tk_id = 205
+AND bt.loai_but_toan = 'NO')
+
+Plan hash value: 683679717
+
+-----------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                     | Name         | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-----------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT              |              |      1 |        |      1 |00:00:00.01 |    1697 |       |       |          |
+|   1 |  SORT AGGREGATE               |              |      1 |      1 |      1 |00:00:00.01 |    1697 |       |       |          |
+|   2 |   NESTED LOOPS                |              |      1 |     35 |      2 |00:00:00.01 |    1697 |       |       |          |
+|   3 |    NESTED LOOPS               |              |      1 |     35 |     59 |00:00:00.01 |    1638 |       |       |          |
+|   4 |     SORT UNIQUE               |              |      1 |     35 |     59 |00:00:00.01 |    1577 |  4096 |  4096 | 4096  (0)|
+|   5 |      TABLE ACCESS FULL        | BUT_TOAN     |      1 |     35 |     59 |00:00:00.01 |    1577 |       |       |          |
+|   6 |     INDEX UNIQUE SCAN         | PK_GIAO_DICH |     59 |      1 |     59 |00:00:00.01 |      61 |       |       |          |
+|   7 |    TABLE ACCESS BY INDEX ROWID| GIAO_DICH    |     59 |      1 |      2 |00:00:00.01 |      59 |       |       |          |
+-----------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  75uvja48utfph, child number 0
+-------------------------------------
+SELECT /* DO Q6 truoc */ * FROM (SELECT nk_id, khoa_ban_ghi, hanh_dong,
+nguoi_thuc_hien, thoi_gian FROM nhat_ky_kiem_toan WHERE ten_bang =
+'TAI_KHOAN' AND thoi_gian >= TIMESTAMP '2026-12-15 09:00:00' AND
+thoi_gian < TIMESTAMP '2026-12-15 10:00:00' ORDER BY thoi_gian DESC)
+WHERE ROWNUM <= 20
+
+Plan hash value: 306612307
+
+----------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation               | Name              | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+----------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT        |                   |      1 |        |     20 |00:00:00.03 |   10621 |       |       |          |
+|   1 |  COUNT STOPKEY          |                   |      1 |        |     20 |00:00:00.03 |   10621 |       |       |          |
+|   2 |   VIEW                  |                   |      1 |   3147 |     20 |00:00:00.03 |   10621 |       |       |          |
+|   3 |    SORT ORDER BY STOPKEY|                   |      1 |   3147 |     20 |00:00:00.03 |   10621 | 11264 | 11264 |10240  (0)|
+|   4 |     TABLE ACCESS FULL   | NHAT_KY_KIEM_TOAN |      1 |   3147 |   2176 |00:00:00.03 |   10621 |       |       |          |
+----------------------------------------------------------------------------------------------------------------------------------
+
+--- Tao 5 chi muc
+
+Index created.
+
+
+Index created.
+
+
+Index created.
+
+
+Index created.
+
+
+Index created.
+
+--- Ke hoach SAU khi co chi muc
+SQL_ID  g9390n737619d, child number 0
+-------------------------------------
+SELECT /* DO Q1 sau */ * FROM v_sao_ke WHERE tk_id = 205 AND
+ngay_hach_toan BETWEEN DATE '2026-12-10' AND DATE '2026-12-25' ORDER BY
+ngay_hach_toan DESC, gd_id DESC, dong DESC FETCH FIRST 20 ROWS ONLY
+
+Plan hash value: 556640861
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                                | Name                     | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                         |                          |      1 |        |     20 |00:00:00.01 |     314 |       |       |          |
+|   1 |  COUNT STOPKEY                           |                          |      1 |        |     20 |00:00:00.01 |     314 |       |       |          |
+|   2 |   VIEW                                   |                          |      1 |     70 |     20 |00:00:00.01 |     314 |       |       |          |
+|   3 |    SORT ORDER BY STOPKEY                 |                          |      1 |     70 |     20 |00:00:00.01 |     314 |  9216 |  9216 | 8192  (0)|
+|   4 |     NESTED LOOPS                         |                          |      1 |     70 |     87 |00:00:00.01 |     314 |       |       |          |
+|   5 |      NESTED LOOPS                        |                          |      1 |     70 |    103 |00:00:00.01 |     211 |       |       |          |
+|   6 |       TABLE ACCESS BY INDEX ROWID BATCHED| BUT_TOAN                 |      1 |     70 |    103 |00:00:00.01 |     106 |       |       |          |
+|   7 |        INDEX RANGE SCAN                  | IDX_BUT_TOAN_TK_ID_GD_ID |      1 |     70 |    103 |00:00:00.01 |       3 |       |       |          |
+|   8 |       INDEX UNIQUE SCAN                  | PK_GIAO_DICH             |    103 |      1 |    103 |00:00:00.01 |     105 |       |       |          |
+|   9 |      TABLE ACCESS BY INDEX ROWID         | GIAO_DICH                |    103 |      1 |     87 |00:00:00.01 |     103 |       |       |          |
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  22nu0wzv3bktv, child number 0
+-------------------------------------
+SELECT /* DO Q2 sau */ so_tai_khoan, trang_thai, so_du FROM tai_khoan
+WHERE kh_id = 3055 ORDER BY trang_thai, so_tai_khoan
+
+Plan hash value: 2909860334
+
+--------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation        | Name                                              | Starts | E-Rows | A-Rows |   A-Time   | Buffers |
+--------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT |                                                   |      1 |        |      3 |00:00:00.01 |       5 |
+|   1 |  INDEX RANGE SCAN| IDX_TAI_KHOAN_KH_ID_TRANG_THAI_SO_TAI_KHOAN_SO_DU |      1 |      2 |      3 |00:00:00.01 |       5 |
+--------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  axcvh435ma4xp, child number 0
+-------------------------------------
+SELECT /* DO Q3 sau */ * FROM (SELECT tk_id, so_tai_khoan, so_du FROM
+tai_khoan WHERE CASE WHEN trang_thai = 'HOAT_DONG' THEN cn_id END = 2
+ORDER BY so_tai_khoan) WHERE ROWNUM <= 20
+
+Plan hash value: 3656081966
+
+---------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                     | Name                      | Starts | E-Rows | A-Rows |   A-Time   | Buffers |
+---------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT              |                           |      1 |        |     20 |00:00:00.01 |      41 |
+|   1 |  COUNT STOPKEY                |                           |      1 |        |     20 |00:00:00.01 |      41 |
+|   2 |   VIEW                        |                           |      1 |     20 |     20 |00:00:00.01 |      41 |
+|   3 |    TABLE ACCESS BY INDEX ROWID| TAI_KHOAN                 |      1 |   1397 |     20 |00:00:00.01 |      41 |
+|   4 |     INDEX FULL SCAN           | UQ_TAI_KHOAN_SO_TAI_KHOAN |      1 |     81 |     23 |00:00:00.01 |      21 |
+---------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  4vtygmbvajfqa, child number 1
+-------------------------------------
+SELECT /* DO Q4 sau */ * FROM v_tong_hop_ngay WHERE ngay_hach_toan =
+DATE '2026-12-15'
+
+Plan hash value: 1569553358
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                             | Name                                 | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                      |                                      |      1 |        |      6 |00:00:00.08 |     770 |       |       |          |
+|   1 |  HASH GROUP BY                        |                                      |      1 |      7 |      6 |00:00:00.08 |     770 |   906K|   906K|          |
+|   2 |   HASH JOIN RIGHT OUTER               |                                      |      1 |   9799 |   9799 |00:00:00.08 |     770 |  6643K|  2659K| 6892K (0)|
+|   3 |    VIEW                               |                                      |      1 |    287 |    102K|00:00:00.06 |     329 |       |       |          |
+|   4 |     HASH GROUP BY                     |                                      |      1 |    287 |    102K|00:00:00.06 |     329 |  8692K|  3093K| 9599K (0)|
+|   5 |      NESTED LOOPS                     |                                      |      1 |    287 |    102K|00:00:00.02 |     329 |       |       |          |
+|   6 |       TABLE ACCESS FULL               | TAI_KHOAN                            |      1 |      3 |      3 |00:00:00.01 |      52 |       |       |          |
+|   7 |       INDEX RANGE SCAN                | IDX_BUT_TOAN_TK_ID_GD_ID             |      3 |     96 |    102K|00:00:00.01 |     277 |       |       |          |
+|   8 |    TABLE ACCESS BY INDEX ROWID BATCHED| GIAO_DICH                            |      1 |   9799 |   9799 |00:00:00.01 |     441 |       |       |          |
+|   9 |     INDEX RANGE SCAN                  | IDX_GIAO_DICH_NGAY_HACH_TOAN_LOAI_GD |      1 |   9799 |   9799 |00:00:00.01 |      43 |       |       |          |
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  29t46c64y1uhv, child number 0
+-------------------------------------
+SELECT /* DO Q5 sau */ NVL(SUM(gd.so_tien), 0) FROM giao_dich gd WHERE
+gd.ngay_hach_toan = DATE '2026-12-15' AND gd.loai_gd IN ('CHUYEN_TIEN',
+'RUT_TIEN') AND gd.trang_thai = 'THANH_CONG' AND EXISTS (SELECT 1 FROM
+but_toan bt WHERE bt.gd_id = gd.gd_id AND bt.tk_id = 205 AND
+bt.loai_but_toan = 'NO')
+
+Plan hash value: 3194534812
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                               | Name                     | Starts | E-Rows | A-Rows |   A-Time   | Buffers |  OMem |  1Mem | Used-Mem |
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                        |                          |      1 |        |      1 |00:00:00.01 |     226 |       |       |          |
+|   1 |  SORT AGGREGATE                         |                          |      1 |      1 |      1 |00:00:00.01 |     226 |       |       |          |
+|   2 |   NESTED LOOPS                          |                          |      1 |     35 |      2 |00:00:00.01 |     226 |       |       |          |
+|   3 |    NESTED LOOPS                         |                          |      1 |     35 |     59 |00:00:00.01 |     167 |       |       |          |
+|   4 |     SORT UNIQUE                         |                          |      1 |     35 |     59 |00:00:00.01 |     106 |  4096 |  4096 | 4096  (0)|
+|   5 |      TABLE ACCESS BY INDEX ROWID BATCHED| BUT_TOAN                 |      1 |     35 |     59 |00:00:00.01 |     106 |       |       |          |
+|   6 |       INDEX RANGE SCAN                  | IDX_BUT_TOAN_TK_ID_GD_ID |      1 |     70 |    103 |00:00:00.01 |       3 |       |       |          |
+|   7 |     INDEX UNIQUE SCAN                   | PK_GIAO_DICH             |     59 |      1 |     59 |00:00:00.01 |      61 |       |       |          |
+|   8 |    TABLE ACCESS BY INDEX ROWID          | GIAO_DICH                |     59 |      1 |      2 |00:00:00.01 |      59 |       |       |          |
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+
+SQL_ID  3zf1n589c4yu2, child number 0
+-------------------------------------
+SELECT /* DO Q6 sau */ * FROM (SELECT nk_id, khoa_ban_ghi, hanh_dong,
+nguoi_thuc_hien, thoi_gian FROM nhat_ky_kiem_toan WHERE ten_bang =
+'TAI_KHOAN' AND thoi_gian >= TIMESTAMP '2026-12-15 09:00:00' AND
+thoi_gian < TIMESTAMP '2026-12-15 10:00:00' ORDER BY thoi_gian DESC)
+WHERE ROWNUM <= 20
+
+Plan hash value: 1940107309
+
+-------------------------------------------------------------------------------------------------------------------------------------
+| Id  | Operation                      | Name                                     | Starts | E-Rows | A-Rows |   A-Time   | Buffers |
+-------------------------------------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT               |                                          |      1 |        |     20 |00:00:00.01 |      42 |
+|   1 |  COUNT STOPKEY                 |                                          |      1 |        |     20 |00:00:00.01 |      42 |
+|   2 |   VIEW                         |                                          |      1 |     21 |     20 |00:00:00.01 |      42 |
+|   3 |    TABLE ACCESS BY INDEX ROWID | NHAT_KY_KIEM_TOAN                        |      1 |   1607 |     20 |00:00:00.01 |      42 |
+|   4 |     INDEX RANGE SCAN DESCENDING| IDX_NHAT_KY_KIEM_TOAN_TEN_BANG_THOI_GIAN |      1 |     21 |     20 |00:00:00.01 |      22 |
+-------------------------------------------------------------------------------------------------------------------------------------
+
+=== PHAN 3: ket qua
+model name      : Intel(R) Core(TM) i5-4310M CPU @ 2.70GHz
+Mem:           5.7Gi       3.4Gi       483Mi       1.6Gi       3.6Gi       2.3Gi
+Khach hang 3025         Tai khoan 5633          Giao dich 200096        But toan 400192         Nhat ky 400187
+Truy van                               Khoi doc truoc     sau    ms truoc      sau   So dong
+Q1 Sao ke mot tai khoan                          1785     314        9.00     0.52        20
+Q2 Tai khoan cua mot khach                         52       5        0.14     0.01         3
+Q3 Tai khoan hoat dong o chi nhanh                 52      41        0.75     0.05        20
+Q4 Bao cao mot ngay                              4341     770       56.56    78.96         6
+Q5 Han muc da dung trong ngay                    1697     226        9.21     0.29         1
+Q6 Tra nhat ky trong mot gio                    10621      42       31.27     0.04        20
+Q1 sau: TABLE ACCESS BY INDEX ROWID BATCHED BUT_TOAN + INDEX RANGE SCAN IDX_BUT_TOAN_TK_ID_GD_ID + INDEX UNIQUE SCAN PK_GIAO_DICH + TABLE ACCESS BY INDEX ROWID GIAO_DICH
+Q2 sau: INDEX RANGE SCAN IDX_TAI_KHOAN_KH_ID_TRANG_THAI_SO_TAI_KHOAN_SO_DU
+Q3 sau: TABLE ACCESS BY INDEX ROWID TAI_KHOAN + INDEX FULL SCAN UQ_TAI_KHOAN_SO_TAI_KHOAN
+Q4 sau: TABLE ACCESS FULL TAI_KHOAN + INDEX RANGE SCAN IDX_BUT_TOAN_TK_ID_GD_ID + TABLE ACCESS BY INDEX ROWID BATCHED GIAO_DICH + INDEX RANGE SCAN IDX_GIAO_DICH_NGAY_HACH_TOAN_LOAI_GD
+Q5 sau: TABLE ACCESS BY INDEX ROWID BATCHED BUT_TOAN + INDEX RANGE SCAN IDX_BUT_TOAN_TK_ID_GD_ID + INDEX UNIQUE SCAN PK_GIAO_DICH + TABLE ACCESS BY INDEX ROWID GIAO_DICH + TABLE ACCESS BY INDEX
+Q6 sau: TABLE ACCESS BY INDEX ROWID NHAT_KY_KIEM_TOAN + INDEX RANGE SCAN DESCENDING IDX_NHAT_KY_KIEM_TOAN_TEN_BANG_THOI_GIAN
+Doi soat toan bo du lieu: CAN, tong so du 0, mat 2.4 giay
+
+Da don dep: 17 bang, trigger dang bat 9/9
